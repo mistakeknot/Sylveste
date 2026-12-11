@@ -81,11 +81,15 @@ def identity(doc, key):
 
 def native_candidates(doc):
     skills = doc.get('skills', [])
+    if isinstance(skills, str):
+        skills = [skills]
     require(isinstance(skills, list) and len(skills) <= 128, 'invalid-skills')
     result = []
     for entry in skills:
         require(isinstance(entry, str))
         parts = entry.removeprefix('./').rstrip('/').split('/')
+        if parts == ['skills']:
+            continue  # No explicit candidate. Do not enumerate the directory.
         require(len(parts) == 2 and parts[0] == 'skills', 'invalid-skill-path')
         name = slug(parts[1])
         result.append(dict(kind='skill', slug=name, path=f'skills/{name}/SKILL.md'))
@@ -149,10 +153,13 @@ def main():
     if not all(hasattr(os, name) for name in ('O_NOFOLLOW', 'O_NONBLOCK', 'O_DIRECTORY')) or os.open not in os.supports_dir_fd:
         print(json.dumps(dict(**DENIED, error='unsupported-platform')))
         return 2
+    if args.capability and not all(SLUG.fullmatch(item) for item in args.capability):
+        print(json.dumps(dict(**DENIED, error='invalid-capability')))
+        return 2
     try:
         offered = set() if args.no_capabilities else None
         if args.capability:
-            offered = {slug(item) for item in args.capability}
+            offered = set(args.capability)
         root = os.open(os.path.normpath(args.root), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             result = inspect(root, offered)

@@ -70,6 +70,7 @@ def test_native_candidates_and_legacy_ledger_unchanged(package):
     cmd = [sys.executable, '-I', ROOT / 'scripts/interverse_inventory.py',
            '--root', package.parents[1], '--json']
     before = subprocess.check_output(cmd)
+    assert [p['name'] for p in json.loads(before)['plugins']] == ['sample']
     result = inspect(package, '--capability', 'git')
     assert result['source'] == 'native-fallback'
     assert len(result['operations']) == 1
@@ -123,7 +124,45 @@ def test_bad_inputs_fail_without_native_fallback(package, fault):
             op['path'] = {'absolute': str(entry), 'traversal': '../draft.py',
                           'different-slug': 'scripts/else.py'}[fault]
         write(path, data)
-    assert inspect(package, rc=1)['error']
+    expected = {
+        'invalid': 'invalid-json', 'duplicate-key': 'invalid-json',
+        'traversal': 'invalid-operation-path', 'absolute': 'invalid-operation-path',
+        'different-slug': 'invalid-operation-path', 'missing': 'missing-operation',
+        'duplicate-op': 'duplicate-operation', 'duplicate-requirement': 'duplicate-capability',
+        'name': 'identity-conflict', 'version': 'identity-conflict',
+        'link': 'unreadable-file', 'parent-link': 'unreadable-file', 'directory': 'unreadable-file',
+        'manifest-size': 'invalid-file', 'operation-size': 'invalid-file', 'fifo': 'invalid-file',
+        'unknown-field': 'invalid-manifest',
+    }
+    assert inspect(package, rc=1)['error'] == expected[fault]
+
+
+def test_caller_input_error_is_distinct_from_invalid_package(package):
+    assert inspect(package, '--capability', 'two words', rc=2)['error'] == 'invalid-capability'
+
+
+def test_directory_declaration_never_auto_enrolls_skills(package):
+    (package / 'interverse.json').unlink()
+    native(package, skills='./skills')
+    assert inspect(package)['operations'] == []
+    native(package, skills='./skills/draft')
+    assert inspect(package)['operations'][0]['status'] == 'not-assessed'
+
+
+@pytest.mark.parametrize('relative', ['os/Clavain', 'interverse/intertest'])
+def test_native_checkout(relative):
+    root = Path(os.environ.get('SYLVESTE_TEST_ROOT', ROOT)) / relative
+    path = root / '.claude-plugin/plugin.json'
+    if not path.exists() and 'SYLVESTE_TEST_ROOT' not in os.environ:
+        pytest.skip('nested checkout absent')
+    manifest = json.loads(path.read_bytes())
+    assert manifest['skills']
+    result = inspect(root)
+    assert result['package'] == dict(id=manifest['name'], version=manifest['version'])
+    assert result['source'] == 'native-fallback'
+    assert [op['path'] for op in result['operations']] == [
+        entry.removeprefix('./').rstrip('/') + '/SKILL.md' for entry in manifest['skills']]
+    assert all(op['status'] == 'not-assessed' for op in result['operations'])
 
 
 def test_example_as_a_standalone_copy(tmp_path):

@@ -68,7 +68,8 @@ unavailable root or missing platform support.
 ## Existing native packages
 
 When the neutral file is absent, the inspector reads the name, version and
-explicit skill directories in `.claude-plugin/plugin.json`. It makes no
+explicit skill directories in `.claude-plugin/plugin.json`. A declaration
+of the whole skills folder yields no individual candidates. It makes no
 inference from hooks or commands. If both manifests exist, name and version
 must agree. A bad neutral manifest blocks fallback. Native installation,
 inventory and [marketplace publication](canon/plugin-standard.md) keep their
