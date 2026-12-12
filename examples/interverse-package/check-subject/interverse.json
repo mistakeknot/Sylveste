@@ -1,0 +1,23 @@
+{
+  "schema": "interverse.package/v1",
+  "id": "check-subject",
+  "version": "1.0.0",
+  "operations": [
+    {
+      "kind": "cli",
+      "slug": "check-subject",
+      "path": "scripts/check-subject.py",
+      "requires": [
+        "python3"
+      ]
+    },
+    {
+      "kind": "skill",
+      "slug": "check-subject",
+      "path": "skills/check-subject/SKILL.md",
+      "requires": [
+        "read-files"
+      ]
+    }
+  ]
+}

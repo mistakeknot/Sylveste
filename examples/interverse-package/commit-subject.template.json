@@ -1,0 +1,18 @@
+{
+  "schema": "interverse.package/v2",
+  "id": "commit-subject",
+  "version": "1.0.0",
+  "operations": [
+    {
+      "kind": "cli",
+      "slug": "commit-subject",
+      "path": "scripts/commit-subject.py",
+      "sha256": "33ecf2f2b540b54fd17a3cec13bb0d88b107fc96731d7b03460d234976ea6b83",
+      "actions": [
+        {"name": "diagnose", "requires": ["git", "python3", "posix-checkout"]},
+        {"name": "verify", "requires": ["git", "python3", "posix-checkout"]},
+        {"name": "run", "requires": ["git", "python3", "posix-checkout", "explicit-generator", "writable-output"]}
+      ]
+    }
+  ]
+}
