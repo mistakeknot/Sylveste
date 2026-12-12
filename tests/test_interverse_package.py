@@ -279,6 +279,38 @@ def test_action_shape_and_pin_are_strict(package, actions, fault):
     assert result['error'] == ('digest-mismatch' if fault == 'stale' else 'invalid-manifest')
 
 
+def test_sylveste_checkout_stays_clean_after_clavain_observation(tmp_path):
+    env = dict(PATH=os.environ['PATH'], HOME=str(tmp_path),
+               GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
+
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=tmp_path, env=env,
+                                       text=True, timeout=10)
+
+    git('init', '-q')
+    decisions = tmp_path / '.clavain/decisions'
+    decisions.mkdir(parents=True)
+    tracked = decisions / 'tracked'
+    tracked.write_text('existing\n')
+    git('add', '.clavain/decisions/tracked')
+    shutil.copyfile(ROOT / '.gitignore', tmp_path / '.gitignore')
+    git('add', '.gitignore')
+    git('-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+        'commit', '-qm', 'Start clean')
+    # The Clavain observer deliberately makes its own ignore file visible.
+    (decisions / '.gitignore').write_text('*\n!.gitignore\n')
+    (decisions / '2026-01-01.jsonl').write_text('{}\n')
+    assert not git('status', '--porcelain', '--untracked-files=all')
+
+    tracked.write_text('edited\n')
+    (tmp_path / '.clavain/note').touch()
+    nested = tmp_path / 'sample/.clavain/decisions'
+    nested.mkdir(parents=True)
+    (nested / 'note').touch()
+    assert set(git('status', '--porcelain', '--untracked-files=all').splitlines()) == {
+        ' M .clavain/decisions/tracked', '?? .clavain/note', '?? sample/.clavain/decisions/note'}
+
+
 def test_pinned_clavain_package(tmp_path):
     repo = os.environ.get('SYLVESTE_TEST_CLAVAIN')
     if not repo:

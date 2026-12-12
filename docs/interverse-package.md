@@ -104,6 +104,11 @@ for both commands. No broker is required. Verification checks the evidence.
 To check writing style, run the separate `check-subject` example on the draft.
 A draft with multiple lines can pass verification and fail the style check.
 
+Sylveste reserves the root `.clavain/decisions/` directory for local Clavain
+records. Git ignores new files there, including the observer's own ignore
+file, so recording a decision leaves a clean checkout ready for the next
+verification. Keep source files out of this directory.
+
 ### Action declarations
 
 `interverse.package/v2` produces `interverse.inspection/v2`. It accepts
