@@ -154,14 +154,13 @@ def test_native_checkout(relative):
     root = Path(os.environ.get('SYLVESTE_TEST_ROOT', ROOT)) / relative
     if root.is_symlink():
         assert inspect(root, rc=2)['error'] == 'root-unavailable'
-        # Exercise the trusted development checkout separately from its alias.
-        root = root.resolve(strict=True)
     path = root / '.claude-plugin/plugin.json'
     if not path.exists() and 'SYLVESTE_TEST_ROOT' not in os.environ:
         pytest.skip('nested checkout absent')
     manifest = json.loads(path.read_bytes())
     assert manifest['skills']
-    result = inspect(root)
+    # Exercise the trusted development checkout separately from its alias.
+    result = inspect(root.resolve(strict=True))
     assert result['package'] == dict(id=manifest['name'], version=manifest['version'])
     assert result['source'] == 'native-fallback'
     assert [op['path'] for op in result['operations']] == [
@@ -233,19 +232,23 @@ def test_action_matching_never_promotes_the_whole_cli(package, actions):
     assert not (package / 'scripts/draft.ran').exists()
 
 
-@pytest.mark.parametrize('rows', [
-    [], {}, [None], [dict(name=f'a{i}', requires=[]) for i in range(17)],
-    [dict(name='run', requires=['git']), dict(name='run', requires=[])],
-    [dict(name='run', requires=[], argv=['launch'])], [dict(name='--execute', requires=[])],
-    [dict(name='run')], [dict(name='run', requires=['git', 'git'])],
-    [dict(name='run', requires=[False])], [dict(name='run', requires=[f'a{i}' for i in range(65)])],
+@pytest.mark.parametrize('rows, error', [
+    ([], 'invalid-manifest'), ({}, 'invalid-manifest'), ([None], 'invalid-manifest'),
+    ([dict(name=f'a{i}', requires=[]) for i in range(17)], 'invalid-manifest'),
+    ([dict(name='run', requires=['git']), dict(name='run', requires=[])], 'duplicate-action'),
+    ([dict(name='run', requires=[], argv=['launch'])], 'invalid-manifest'),
+    ([dict(name='--execute', requires=[])], 'invalid-slug'),
+    ([dict(name='run')], 'invalid-manifest'),
+    ([dict(name='run', requires=['git', 'git'])], 'duplicate-capability'),
+    ([dict(name='run', requires=[False])], 'invalid-slug'),
+    ([dict(name='run', requires=[f'a{i}' for i in range(65)])], 'invalid-manifest'),
 ])
-def test_invalid_actions_cannot_fall_back_to_native(package, actions, rows):
+def test_invalid_actions_cannot_fall_back_to_native(package, actions, rows, error):
     native(package)
     actions['operations'][0]['actions'] = rows
     write(package / 'interverse.json', actions)
     result = inspect(package, rc=1)
-    assert 'operations' not in result and 'error' in result
+    assert 'operations' not in result and result['error'] == error
 
 
 @pytest.mark.parametrize('fault', [
@@ -272,9 +275,8 @@ def test_action_shape_and_pin_are_strict(package, actions, fault):
         del cli['actions']
     write(package / 'interverse.json', actions)
     result = inspect(package, rc=1)
-    assert 'operations' not in result and 'error' in result
-    if fault == 'stale':
-        assert result['error'] == 'digest-mismatch'
+    assert 'operations' not in result
+    assert result['error'] == ('digest-mismatch' if fault == 'stale' else 'invalid-manifest')
 
 
 def test_pinned_clavain_package(tmp_path):
@@ -324,6 +326,13 @@ def test_pinned_clavain_package(tmp_path):
     receipt = invoke(*draft, '--', generator)
     assert invoke(*draft, '--', generator, rc=1)['reason'] == 'output-unavailable'
     generator.unlink()
-    proof = invoke('verify', '--project', 'sample', '--bundle', bundle,
-                   '--run', receipt['run_id'], '--pin', receipt['pin'])
+    verify = ['verify', '--project', 'sample', '--bundle', bundle]
+    run_id, pin = receipt['run_id'], receipt['pin']
+    proof = invoke(*verify, '--run', run_id, '--pin', pin)
     assert proof['status'] == 'verified' and proof['open_gates'] == receipt['open_gates']
+    # Change a hex digit while preserving UUID version and digest shape.
+    wrong_id = ('1' if run_id[0] == '0' else '0') + run_id[1:]
+    wrong_pin = ('1' if pin[0] == '0' else '0') + pin[1:]
+    for identity, digest in [(wrong_id, pin), (run_id, wrong_pin)]:
+        rejected = invoke(*verify, '--run', identity, '--pin', digest, rc=1)
+        assert rejected['status'] == 'unverified' and rejected['reason'] == 'invalid-evidence'
