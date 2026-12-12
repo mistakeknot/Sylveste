@@ -9,6 +9,7 @@ import stat
 import sys
 
 SCHEMA = 'interverse.package/v1'
+ACTION_SCHEMA = 'interverse.package/v2'
 SLUG = re.compile(r'[a-z][a-z0-9_-]{0,62}')
 VERSION = re.compile(r'[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}')
 DENIED = dict(permission=False, accepted=False)
@@ -96,15 +97,7 @@ def native_candidates(doc):
     return result
 
 
-def operation(root, entry, offered, native):
-    required = {'kind', 'slug', 'path'}
-    require(isinstance(entry, dict) and required <= entry.keys() <= required | {'requires'})
-    name = slug(entry['slug'])
-    kind, path = entry['kind'], entry['path']
-    require(kind in ('skill', 'cli'))
-    allowed = ([f'skills/{name}/SKILL.md'] if kind == 'skill'
-               else [f'scripts/{name}.py', f'scripts/{name}.sh'])
-    require(path in allowed, 'invalid-operation-path')
+def assessment(entry, offered, default='unknown'):
     needs = None
     if 'requires' in entry:
         values = entry['requires']
@@ -112,22 +105,61 @@ def operation(root, entry, offered, native):
         needs = sorted({slug(value) for value in values})
         require(len(needs) == len(values), 'duplicate-capability')
     matched, missing = [], []
-    status = 'not-assessed' if native else 'unknown'
+    status = default
     if needs is not None and offered is not None:
         matched = [value for value in needs if value in offered]
         missing = [value for value in needs if value not in offered]
         status = 'missing' if missing else 'matched'
-    content = read(root, path, 262144)
-    return dict(kind=kind, slug=name, path=path, sha256=hashlib.sha256(content).hexdigest(),
-                requires=needs, status=status, matched=matched, missing=missing)
+    return dict(requires=needs, status=status, matched=matched, missing=missing)
+
+
+def action_reports(rows, offered):
+    require(isinstance(rows, list) and 1 <= len(rows) <= 16)
+    result = []
+    seen = set()
+    for row in rows:
+        require(isinstance(row, dict) and set(row) == {'name', 'requires'})
+        name = slug(row['name'])
+        require(name not in seen, 'duplicate-action')
+        seen.add(name)
+        result.append(dict(name=name, **assessment(row, offered)))
+    return result
+
+
+def operation(root, entry, offered, schema):
+    required = {'kind', 'slug', 'path'}
+    require(isinstance(entry, dict) and required <= entry.keys())
+    grouped = 'actions' in entry
+    if grouped:
+        require(schema == ACTION_SCHEMA and entry['kind'] == 'cli')
+        require(set(entry) == required | {'actions', 'sha256'})
+        require(isinstance(entry['sha256'], str) and re.fullmatch('[0-9a-f]{64}', entry['sha256']))
+    else:
+        require(entry.keys() <= required | {'requires'})
+    name = slug(entry['slug'])
+    kind, path = entry['kind'], entry['path']
+    require(kind in ('skill', 'cli'))
+    allowed = ([f'skills/{name}/SKILL.md'] if kind == 'skill'
+               else [f'scripts/{name}.py', f'scripts/{name}.sh'])
+    require(path in allowed, 'invalid-operation-path')
+    # A successful action never implies that the entire CLI is available.
+    report = assessment(entry, offered, 'not-assessed' if grouped or schema is None else 'unknown')
+    digest = hashlib.sha256(read(root, path, 262144)).hexdigest()
+    if grouped:
+        require(digest == entry['sha256'], 'digest-mismatch')
+        report['actions'] = action_reports(entry['actions'], offered)
+    return dict(kind=kind, slug=name, path=path, sha256=digest, **report)
 
 
 def inspect(root, offered):
     neutral = manifest(root, 'interverse.json')
     native = manifest(root, '.claude-plugin/plugin.json')
     require(neutral is not None or native is not None, 'no-manifest')
+    schema = None
     if neutral is not None:
-        require(set(neutral) == {'schema', 'id', 'version', 'operations'} and neutral['schema'] == SCHEMA)
+        require(set(neutral) == {'schema', 'id', 'version', 'operations'})
+        schema = neutral['schema']
+        require(schema in (SCHEMA, ACTION_SCHEMA))
         package = identity(neutral, 'id')
         if native is not None:
             require(identity(native, 'name') == package, 'identity-conflict')
@@ -136,9 +168,10 @@ def inspect(root, offered):
     else:
         package = identity(native, 'name')
         entries = native_candidates(native)
-    operations = [operation(root, entry, offered, neutral is None) for entry in entries]
+    operations = [operation(root, entry, offered, schema) for entry in entries]
     require(len({(op['kind'], op['slug']) for op in operations}) == len(entries), 'duplicate-operation')
-    return dict(**DENIED, schema='interverse.inspection/v1', package=package, operations=operations,
+    report_schema = 'interverse.inspection/v2' if schema == ACTION_SCHEMA else 'interverse.inspection/v1'
+    return dict(**DENIED, schema=report_schema, package=package, operations=operations,
                 source='native-fallback' if neutral is None else 'neutral')
 
 

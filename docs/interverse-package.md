@@ -40,6 +40,8 @@ Package IDs, slugs and capabilities start with a lowercase ASCII letter.
 Use lowercase letters, digits, underscores or hyphens for the rest, up to
 63 characters total. Keep the manifest within 64 KiB and each operation
 file within 256 KiB. Use regular files in a stationary, trusted checkout.
+If the package directory is a symlink, check its target independently
+and pass the trusted directory itself as `--root`.
 The inspector rejects symbolic links within the package, duplicate keys
 and unknown neutral fields.
 
@@ -64,6 +66,63 @@ control of execution, model eligibility and review.
 An inspection exits 0 on a valid report even with missing capabilities.
 Exit 1 means package validation failed. Exit 2 means a usage error, an
 unavailable root or missing platform support.
+
+## Check individual CLI actions
+
+You can verify a Clavain draft with Git and Python on a clean checkout.
+Only drafting needs a generator. To compare the requirements, start in
+the Sylveste root. Set `CLAVAIN` to a trusted Git repository containing
+[this Clavain revision](https://github.com/mistakeknot/Clavain/tree/f3be8809cd3c398fe43a7e4bf6212da7cf8bc0c2).
+The [template](../examples/interverse-package/commit-subject.template.json)
+pins the script from that revision.
+
+```sh
+set -eu
+rev=f3be8809cd3c398fe43a7e4bf6212da7cf8bc0c2
+pkg="$(mktemp -d)/pkg"
+mkdir -p "$pkg/scripts"
+git -C "${CLAVAIN:?}" --no-replace-objects show "$rev:scripts/commit-subject.py" > "$pkg/scripts/commit-subject.py"
+cp examples/interverse-package/commit-subject.template.json "$pkg/interverse.json"
+python3 -I scripts/interverse_package.py --root "$pkg" \
+  --capability git --capability python3 --capability posix-checkout
+```
+
+Read `operations[0].actions` in the JSON. The `diagnose` and `verify`
+actions match. The `run` action lacks `explicit-generator` and
+`writable-output`. The inspector takes the offered capabilities on trust.
+The command above only reads the package.
+
+Here `python3` means Python 3.9 or newer. The example assumes a trusted,
+clean POSIX checkout with stable directory identifiers and a nonempty
+change. To check those conditions, review the script and run
+`python3 -I "$pkg/scripts/commit-subject.py" diagnose` from the project.
+Verification still needs the private bundle, project name, original run ID
+and independently supplied pin. Drafting needs an explicitly chosen local
+generator and a new output directory outside the checkout. See the
+[workflow guide](https://github.com/mistakeknot/Clavain/blob/f3be8809cd3c398fe43a7e4bf6212da7cf8bc0c2/docs/standalone.md)
+for both commands. No broker is required. Verification checks the evidence.
+To check writing style, run the separate `check-subject` example on the draft.
+A draft with multiple lines can pass verification and fail the style check.
+
+### Action declarations
+
+`interverse.package/v2` produces `interverse.inspection/v2`. It accepts
+ordinary v1 operations. A CLI may replace its `requires` field with **both**
+of the following fields.
+
+- `sha256` is the entry file digest as 64 lowercase hexadecimal digits.
+  A different file fails inspection with `digest-mismatch`.
+- `actions` contains 1 to 16 objects. Each has exactly a unique `name`
+  following the slug rules and a `requires` array following the capability
+  rules. An empty array declares no requirements. Names are labels only.
+  The format has no arguments, shell commands or environment settings.
+
+The CLI itself reports `not-assessed`. Each action reports its own
+`requires`, `matched`, `missing` and `status`. Omitted host capabilities
+leave even an action with no requirements `unknown`. A supplied empty
+set matches only actions with no requirements. V1 and native reports
+keep the original schema. A digest match alone establishes neither
+publisher identity nor permission to execute.
 
 ## Existing native packages
 

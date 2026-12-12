@@ -152,6 +152,10 @@ def test_directory_declaration_never_auto_enrolls_skills(package):
 @pytest.mark.parametrize('relative', ['os/Clavain', 'interverse/intertest'])
 def test_native_checkout(relative):
     root = Path(os.environ.get('SYLVESTE_TEST_ROOT', ROOT)) / relative
+    if root.is_symlink():
+        assert inspect(root, rc=2)['error'] == 'root-unavailable'
+        # Exercise the trusted development checkout separately from its alias.
+        root = root.resolve(strict=True)
     path = root / '.claude-plugin/plugin.json'
     if not path.exists() and 'SYLVESTE_TEST_ROOT' not in os.environ:
         pytest.skip('nested checkout absent')
@@ -179,3 +183,147 @@ def test_example_as_a_standalone_copy(tmp_path):
                            capture_output=True, timeout=5)
         assert p.returncode == (0 if expected else 1)
         assert json.loads(p.stdout)['valid'] == expected
+
+
+def test_v1_and_native_report_bytes_are_unchanged(package):
+    cmd = [sys.executable, '-I', INSPECT, '--root', package]
+    original = subprocess.check_output([*cmd, '--capability', 'git'])
+    assert hashlib.sha256(original).hexdigest() == '2334f22530590567e924ef26b6587401779f487f87582c62f071fe230dc54da7'
+    (package / 'interverse.json').unlink()
+    native(package)
+    fallback = subprocess.check_output(cmd)
+    assert hashlib.sha256(fallback).hexdigest() == '5ab5d38622c882c340d2f3af05614318aeb2e7bcf9943d8f195fba378715a1e8'
+
+
+@pytest.fixture
+def actions(package):
+    data = json.loads((package / 'interverse.json').read_bytes())
+    data['schema'] = 'interverse.package/v2'
+    cli = data['operations'][0]
+    script = package / cli['path']
+    script.write_text('from pathlib import Path\nPath(__file__).with_suffix(".ran").touch()\n')
+    del cli['requires']
+    cli['sha256'] = hashlib.sha256(script.read_bytes()).hexdigest()
+    cli['actions'] = [
+        dict(name='run', requires=['model', 'git']),
+        dict(name='verify', requires=['git']),
+        dict(name='info', requires=[]),
+    ]
+    return data
+
+
+def test_action_matching_never_promotes_the_whole_cli(package, actions):
+    write(package / 'interverse.json', actions)
+    for args, statuses in [
+        ([], ['unknown'] * 3),
+        (['--no-capabilities'], ['missing', 'missing', 'matched']),
+        (['--capability', 'git'], ['missing', 'matched', 'matched']),
+        (['--capability', 'git', '--capability', 'model'], ['matched'] * 3),
+    ]:
+        result = inspect(package, *args)
+        assert result['schema'] == 'interverse.inspection/v2'
+        cli, skill = result['operations']
+        assert skill['status'] == 'unknown' and 'actions' not in skill
+        assert cli['status'] == 'not-assessed' and cli['requires'] is None
+        assert cli['matched'] == cli['missing'] == []
+        assert cli['sha256'] == actions['operations'][0]['sha256']
+        assert [a['name'] for a in cli['actions']] == ['run', 'verify', 'info']
+        assert [a['status'] for a in cli['actions']] == statuses
+    assert cli['actions'][0]['matched'] == ['git', 'model']
+    assert not (package / 'scripts/draft.ran').exists()
+
+
+@pytest.mark.parametrize('rows', [
+    [], {}, [None], [dict(name=f'a{i}', requires=[]) for i in range(17)],
+    [dict(name='run', requires=['git']), dict(name='run', requires=[])],
+    [dict(name='run', requires=[], argv=['launch'])], [dict(name='--execute', requires=[])],
+    [dict(name='run')], [dict(name='run', requires=['git', 'git'])],
+    [dict(name='run', requires=[False])], [dict(name='run', requires=[f'a{i}' for i in range(65)])],
+])
+def test_invalid_actions_cannot_fall_back_to_native(package, actions, rows):
+    native(package)
+    actions['operations'][0]['actions'] = rows
+    write(package / 'interverse.json', actions)
+    result = inspect(package, rc=1)
+    assert 'operations' not in result and 'error' in result
+
+
+@pytest.mark.parametrize('fault', [
+    'v1', 'skill', 'requires', 'missing-pin', 'uppercase', 'stale', 'wrong-type', 'orphan-pin',
+])
+def test_action_shape_and_pin_are_strict(package, actions, fault):
+    native(package)
+    cli, skill = actions['operations']
+    if fault == 'v1':
+        actions['schema'] = 'interverse.package/v1'
+    elif fault == 'skill':
+        skill.update(actions=cli['actions'], sha256=hashlib.sha256((package / skill['path']).read_bytes()).hexdigest())
+    elif fault == 'requires':
+        cli['requires'] = []
+    elif fault == 'missing-pin':
+        del cli['sha256']
+    elif fault == 'uppercase':
+        cli['sha256'] = cli['sha256'].upper()
+    elif fault == 'stale':
+        (package / cli['path']).write_text('print("replacement")')
+    elif fault == 'wrong-type':
+        cli['sha256'] = 1
+    elif fault == 'orphan-pin':
+        del cli['actions']
+    write(package / 'interverse.json', actions)
+    result = inspect(package, rc=1)
+    assert 'operations' not in result and 'error' in result
+    if fault == 'stale':
+        assert result['error'] == 'digest-mismatch'
+
+
+def test_pinned_clavain_package(tmp_path):
+    repo = os.environ.get('SYLVESTE_TEST_CLAVAIN')
+    if not repo:
+        pytest.skip('set SYLVESTE_TEST_CLAVAIN to a trusted repository containing the pinned commit')
+    commit = 'f3be8809cd3c398fe43a7e4bf6212da7cf8bc0c2'
+    root = tmp_path / 'pkg'
+    script = root / 'scripts/commit-subject.py'
+    script.parent.mkdir(parents=True)
+    env = dict(PATH=os.environ['PATH'], HOME=str(tmp_path), GIT_CONFIG_NOSYSTEM='1',
+               GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT='0', GIT_NO_LAZY_FETCH='1')
+    code = subprocess.check_output(['git', '-C', repo, '--no-replace-objects', 'show',
+                                    f'{commit}:scripts/commit-subject.py'], env=env, timeout=10)
+    assert hashlib.sha256(code).hexdigest() == '33ecf2f2b540b54fd17a3cec13bb0d88b107fc96731d7b03460d234976ea6b83'
+    script.write_bytes(code)
+    shutil.copyfile(EXAMPLE.parent / 'commit-subject.template.json', root / 'interverse.json')
+    cli, = inspect(root, '--capability', 'git', '--capability', 'python3',
+                   '--capability', 'posix-checkout')['operations']
+    by_name = {a['name']: a for a in cli['actions']}
+    assert by_name['diagnose']['status'] == by_name['verify']['status'] == 'matched'
+    assert by_name['run']['status'] == 'missing'
+    assert by_name['run']['missing'] == ['explicit-generator', 'writable-output']
+
+    project = tmp_path / 'project'
+    subprocess.run(['git', 'init', '-q', project], env=env, check=True)
+    (project / 'example').write_text('sample\n')
+    subprocess.run(['git', 'add', 'example'], env=env, cwd=project, check=True)
+    subprocess.run(['git', '-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+                    'commit', '-qm', 'Add example'], env=env, cwd=project, check=True)
+
+    def invoke(*args, rc=0):
+        p = subprocess.run([sys.executable, '-I', script, *args], cwd=project, env=env,
+                           capture_output=True, timeout=10)
+        assert p.returncode == rc, (p.stdout, p.stderr)
+        result = json.loads(p.stdout)
+        assert result['acceptance'] is False
+        return result
+
+    assert invoke('diagnose')['generator'] == 'unknown'
+    bundle = tmp_path / 'bundle'
+    draft = ['run', '--project', 'sample', '--out', bundle]
+    assert invoke(*draft, rc=1)['status'] == 'unverified'
+    generator = tmp_path / 'generator'
+    generator.write_text('#!/bin/sh\necho Add example\n')
+    generator.chmod(0o700)
+    receipt = invoke(*draft, '--', generator)
+    assert invoke(*draft, '--', generator, rc=1)['reason'] == 'output-unavailable'
+    generator.unlink()
+    proof = invoke('verify', '--project', 'sample', '--bundle', bundle,
+                   '--run', receipt['run_id'], '--pin', receipt['pin'])
+    assert proof['status'] == 'verified' and proof['open_gates'] == receipt['open_gates']
