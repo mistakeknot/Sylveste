@@ -279,3 +279,15 @@ def test_check_rejects_bad_arguments_without_writes(sources, tmp_path):
                   ('--bad-flag', tmp_path), ('--check', out)]:
         check(s / START, kit, pin, 2, extra)
         assert not out.exists()
+
+
+def test_staging_rejects_stray_expected_digest_before_writing(sources, tmp_path):
+    s, c = sources
+    out = tmp_path / 'new'
+    p = subprocess.run([sys.executable, '-I', s / START, '--clavain', c, '--out', out,
+                        '--expect-sha256', '0' * 64],
+                       cwd=s, env={'PATH': '', 'HOME': str(tmp_path / 'home')},
+                       capture_output=True, timeout=10)
+    assert p.returncode == 2 and not p.stdout and p.stderr
+    assert os.fsencode(tmp_path) not in p.stdout + p.stderr
+    assert not out.exists()
