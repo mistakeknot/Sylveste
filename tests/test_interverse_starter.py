@@ -154,3 +154,128 @@ def test_protect_existing_files_and_both_sources(sources, tmp_path):
     assert (out / 'user-file').read_bytes() == b'keep'
     assert dangling.is_symlink() and not dangling.exists()
     assert not (tmp_path / 'missing').exists()
+
+
+def check(script, kit, pin, rc=0, extra=()):
+    args = [sys.executable, '-I', script, '--check', kit, '--expect-sha256', pin, *extra]
+    p = subprocess.run(args, cwd=kit.parent, env={'PATH': '', 'HOME': str(kit.parent / 'home')},
+                       capture_output=True, timeout=10)
+    assert p.returncode == rc, (p.stdout, p.stderr)
+    assert os.fsencode(kit.parent) not in p.stdout + p.stderr
+    if rc == 2:
+        assert not p.stdout and p.stderr
+        return
+    assert not p.stderr
+    report = json.loads(p.stdout)
+    assert report['schema'] == 'interverse.starter-check/v1'
+    assert report['accepted'] is False and report['permission'] is False
+    if rc:
+        assert 'kit_sha256' not in report and 'files' not in report
+        assert report['error'] and report['status'] in ('invalid', 'mismatch')
+    else:
+        assert report['status'] == 'matched' and report['kit_sha256'] == pin
+    return report
+
+
+def test_check_old_copy_and_switch_back(sources, tmp_path):
+    s, c = sources
+    original, candidate = tmp_path / 'original', tmp_path / 'candidate'
+    before = stage(s, c, original)
+    files = {dest: row['sha256'] for dest, row in before['files'].items()}
+    canonical = json.dumps(files, separators=(',', ':'), sort_keys=True).encode('ascii')
+    old_pin = hashlib.sha256(b'interverse.starter.kit/v1\n' + canonical).hexdigest()
+    (c / 'LICENSE').write_bytes(b'New notice\n')
+    after = stage(s, c, candidate)
+    script = tmp_path / 'trusted.py'
+    shutil.copyfile(s / START, script)
+    old_copy = tmp_path / 'Old copy Ω'
+    shutil.copytree(original, old_copy)
+    for src in (s, c, original):
+        src.rename(tmp_path / (src.name + '.away'))
+
+    def snapshot():
+        return {p.relative_to(tmp_path): (p.stat().st_mtime_ns, p.read_bytes() if p.is_file() else None)
+                for folder in (candidate, old_copy) for p in folder.rglob('*')}
+
+    saved = snapshot()
+    check(script, old_copy, old_pin)
+    assert before['kit_sha256'] == old_pin != after['kit_sha256']
+    check(script, candidate, after['kit_sha256'])
+    assert check(script, candidate, old_pin, 1)['status'] == 'mismatch'
+    check(script, old_copy, old_pin)
+    assert snapshot() == saved and not list((tmp_path / 'home').iterdir())
+
+
+def test_check_fixed_digest(sources, tmp_path):
+    s, c = sources
+    kit = tmp_path / 'kit'
+    inventory = stage(s, c, kit)['files']
+    for name in inventory:
+        (kit / name).write_bytes((name + '\n').encode('ascii'))
+    # Independently encoded known answer for these eight path-named byte strings.
+    check(s / START, kit, '89025028f23edd1b20c7ebfd8bbdf47ee2c3f5b07d54bbe3f4c04081f3f01f4f')
+
+
+@pytest.mark.parametrize('item', [
+    'LICENSES/Sylveste', 'LICENSES/Clavain', 'interverse_package.py',
+    'check-subject/interverse.json', str(CHECKER), str(SKILL),
+    'commit-subject/interverse.json', 'commit-subject/scripts/commit-subject.py',
+])
+def test_check_covers_each_file(sources, tmp_path, item):
+    s, c = sources
+    kit = tmp_path / 'kit'
+    pin = stage(s, c, kit)['kit_sha256']
+    file = kit / item
+    data = file.read_bytes()
+    file.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+    result = check(s / START, kit, pin, 1)
+    assert result['status'] == 'mismatch' and result['error'] == 'digest-mismatch'
+
+
+@pytest.mark.parametrize('case', [
+    'file-link', 'dir-link', 'root-link', 'case-only', 'extra-file', 'extra-dir', 'missing',
+    'empty', 'oversize', 'fifo', 'wrong-kind', 'absent-root',
+])
+def test_check_refuses_unexpected_layout(sources, tmp_path, case):
+    s, c = sources
+    kit = tmp_path / 'kit'
+    pin = stage(s, c, kit)['kit_sha256']
+    file = kit / 'LICENSES/Sylveste'
+    if case.endswith('-link'):
+        target = {'file-link': file, 'dir-link': file.parent, 'root-link': kit}[case]
+        target.rename(tmp_path / 'moved')
+        target.symlink_to(tmp_path / 'moved')
+    elif case == 'case-only':
+        file.parent.rename(kit / 'temp')
+        (kit / 'temp').rename(kit / 'licenses')
+    elif case == 'extra-file':
+        (kit / 'private-extra').touch()
+    elif case == 'extra-dir':
+        (kit / CHECKER.parent / 'extra').mkdir()
+    elif case == 'missing':
+        file.unlink()
+    elif case == 'empty':
+        file.write_bytes(b'')
+    elif case == 'oversize':
+        file.write_bytes(b'x' * 65537)
+    elif case == 'fifo':
+        file.unlink()
+        os.mkfifo(file)
+    elif case == 'wrong-kind':
+        file.unlink()
+        file.mkdir()
+    elif case == 'absent-root':
+        kit.rename(tmp_path / 'old')
+    assert check(s / START, kit, pin, 1)['status'] == 'invalid'
+
+
+def test_check_rejects_bad_arguments_without_writes(sources, tmp_path):
+    s, c = sources
+    kit, out = tmp_path / 'kit', tmp_path / 'new'
+    pin = stage(s, c, kit)['kit_sha256']
+    for invalid in ('', 'a' * 63, 'a' * 65, 'G' * 64, 'A' * 64, '0' * 64 + '\n'):
+        check(s / START, kit, invalid, 2)
+    for extra in [('--clavain', c), ('--out', out), ('--clavain', c, '--out', out),
+                  ('--bad-flag', tmp_path), ('--check', out)]:
+        check(s / START, kit, pin, 2, extra)
+        assert not out.exists()

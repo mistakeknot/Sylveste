@@ -14,21 +14,57 @@ Keep both sources and the output parent stationary during the copy.
 Choose a new directory outside both source trees and your project.
 
 ```sh
-kit="$(mktemp -d)/starter"
+parent=$(mktemp -d) || exit 1
+kit="$parent/starter"
 python3 -I scripts/interverse_starter.py --clavain "${CLAVAIN:?}" --out "$kit"
 ```
 
 The command copies eight files, including the inspector, two example packages
 and both licenses. It checks the Clavain command against the template digest
-before writing. It prints relative source names and SHA-256 digests as JSON.
+before writing. It prints relative source names, individual SHA-256 digests
+and one `kit_sha256` value as JSON. Keep that value separately from the kit.
 It never downloads files, starts a model or activates a skill. A successful
 copy grants no permission to run code. Review the sources first.
 
 An existing destination is always refused. If a write fails, leave the partial
-directory unused. To retry or upgrade, choose a fresh destination. Keep the
-previous directory until the replacement works. The staged copy needs neither
-source checkout. You can move it to another machine and compare its bytes
-against the original inventory.
+directory unused. To retry, choose a fresh destination. The staged copy needs
+neither source checkout.
+
+### Check a copy or an upgrade
+
+Use a trusted copy of `scripts/interverse_starter.py` obtained independently
+of the kit. The script works on its own. On the receiving host set `kit`
+to the directory you received, `CHECKER` to the trusted script and
+`KIT_SHA256` to the 64 lowercase hexadecimal characters from the original
+staging receipt. Keep the kit in a private directory. Stop all changes to
+it and its ancestors during the check, including writes through hard links.
+
+```sh
+python3 -I "${CHECKER:?}" --check "${kit:?}" --expect-sha256 "${KIT_SHA256:?}"
+```
+
+Require exit zero and `status` equal to `matched` before using the copy.
+The check reads exactly the eight expected files, including the two licenses.
+It refuses extra entries such as a README inside the kit, missing entries,
+wrong case, symlinks at the root or below it, and special files. It never
+imports or executes the checked code. A byte mismatch returns `mismatch`
+and an unreadable or unexpected layout returns `invalid`. Both exit 1.
+Bad arguments exit 2. A match covers the file names and bytes only.
+It cannot establish origin, permissions, model identity or approval.
+
+For an upgrade, stage a new sibling directory and check it against its own
+independently saved digest. Try the checks below there before switching your
+`kit` variable. Keep the old directory and its digest. To roll back, check
+the old directory against its old digest and select that path again.
+Neither operation edits a profile or activates a skill.
+
+For an earlier trusted staging receipt, map each key in `files` to the
+corresponding `sha256` string. Encode that object as compact JSON with
+sorted keys and no whitespace. Hash the ASCII bytes of
+`interverse.starter.kit/v1`, one LF byte and the JSON, with no final LF,
+using SHA-256. The kit digest and the draft bundle pin serve different checks.
+
+### Inspect and use the kit
 
 Inspect both packages. These commands describe the capabilities you offer.
 With the three listed for `commit-subject`, you can diagnose and verify.
