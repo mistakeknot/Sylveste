@@ -85,6 +85,10 @@ def test_stage_and_inspect_both_packages(sources, tmp_path):
     p = subprocess.run([sys.executable, '-I', out / CHECKER], input=b'Check the new package\n',
                        capture_output=True, check=True, timeout=10)
     assert json.loads(p.stdout) == {'valid': True}
+    batch = subprocess.run([sys.executable, '-I', out / CHECKER, '--batch'],
+                           input=b'["Check the new package","Fix."]', capture_output=True, timeout=10)
+    assert batch.returncode == 1 and not batch.stderr
+    assert batch.stdout == b'{"VERDICT": [true, false], "failures": {"2": "final_period"}}\n'
     (out / 'user-file').touch()
     assert stage(s, c, tmp_path / 'second') == report
     assert (out / 'user-file').is_file()

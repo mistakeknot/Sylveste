@@ -129,6 +129,44 @@ example, run it yourself with a draft on standard input.
 printf '%s\n' 'Document the local workflow' | python3 -I "$pkg/scripts/check-subject.py"
 ```
 
+### Check several subjects in one call
+
+Use the trusted `check-subject` package at version `1.1.0`. Check the
+version in the inspector's `package` field and the kit digest first.
+Version `1.0.0` ignores flags and can report success for an entire JSON
+array read as a single line. Always check the response shape and exit code.
+The manifest schema stays at `interverse.package/v1`.
+
+From the staged kit set `pkg="$kit/check-subject"`. With the example
+checkout, keep the `pkg` setting above. Supply a UTF-8 JSON array of
+1 to 1,024 strings on standard input, up to 65,536 bytes including whitespace.
+
+```sh
+printf '%s\n' '["Document setup", "Fix."]' | python3 -I "$pkg/scripts/check-subject.py" --batch
+```
+
+This example exits 1 and prints the following object.
+
+```json
+{"VERDICT": [true, false], "failures": {"2": "final_period"}}
+```
+
+Each boolean corresponds to one input string in order. Failure keys are
+one-based positions as strings. Exit 0 means all passed. Exit 1 means at
+least one failed. Both return the complete result, including an empty
+`failures` object when all pass. Exit 2 returns only an `error` code for
+invalid arguments or input. Keep that separate from a failed style check.
+The checker reports invalid JSON for nesting beyond 16 containers, even
+on Python versions that can parse deeper input. Brackets inside a draft
+do not count. Use the command output directly for repeatable decisions.
+A style result grants no approval to commit.
+
+Both modes use Python's `splitlines()`. A single trailing line break is
+allowed. An empty string or more than one line gives `not_one_line`.
+After stripping surrounding whitespace, a blank line gives `empty`.
+More than 72 Unicode code points gives `over_72` and a final period gives
+`final_period`. If both apply, the reason is `over_72, final_period`.
+
 ## Declare an operation
 
 Use `schema` equal to `interverse.package/v1`, a package `id`, a nonempty

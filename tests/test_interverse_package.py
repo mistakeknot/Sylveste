@@ -184,6 +184,101 @@ def test_example_as_a_standalone_copy(tmp_path):
         assert json.loads(p.stdout)['valid'] == expected
 
 
+def run_checker(data, *args):
+    return subprocess.run([sys.executable, '-I', EXAMPLE / 'scripts/check-subject.py', *args],
+                          input=data, capture_output=True, timeout=5)
+
+
+def test_batch_and_single_agree_on_line_and_length_rules():
+    assert inspect(EXAMPLE, '--capability', 'python3')['package'] == {
+        'id': 'check-subject', 'version': '1.1.0'}
+    drafts = ['Add parser tests', 'Fix the logger.', '  Trim me  ', '   ', 'First\nSecond',
+              '', 'x' * 72, 'x' * 73, 'Ω', 'Check.', 'Use A.B internally', '   Another trial.   ',
+              'one\r\n', 'one\u2028two', 'one\n\n', 'x' * 72 + '.', '😀' * 72]
+    expected = [True, False, True, False, False, False, True, False, True, False, True, False,
+                True, False, False, False, True]
+    failures = {'2': 'final_period', '4': 'empty', '5': 'not_one_line', '6': 'not_one_line',
+                '8': 'over_72', '10': 'final_period', '12': 'final_period', '14': 'not_one_line',
+                '15': 'not_one_line', '16': 'over_72, final_period'}
+    p = run_checker(json.dumps(drafts).encode(), '--batch')
+    assert p.returncode == 1 and not p.stderr
+    assert p.stdout == (json.dumps({'VERDICT': expected, 'failures': failures}) + '\n').encode()
+    for text, valid in zip(drafts, expected):
+        single = run_checker(text.encode())
+        assert single.returncode == int(not valid) and not single.stderr
+        assert single.stdout == (b'{"valid": true}\n' if valid else b'{"valid": false}\n')
+
+
+@pytest.mark.parametrize('count', [1, 1024])
+def test_batch_accepts_limits(count):
+    data = json.dumps(['Draft'] * count).encode().ljust(65536)
+    p = run_checker(data, '--batch')
+    assert p.returncode == 0 and not p.stderr
+    assert json.loads(p.stdout) == {'VERDICT': [True] * count, 'failures': {}}
+
+
+def test_batch_unicode_in_a_clean_ascii_locale(tmp_path):
+    data = b'["\\ud83d\\ude00", "\xce\xa9", "bad.\\r\\n"]'
+    p = subprocess.run([sys.executable, '-I', '-X', 'utf8=0',
+                        EXAMPLE / 'scripts/check-subject.py', '--batch'], input=data,
+                       cwd=tmp_path, env={'LC_ALL': 'C', 'HOME': str(tmp_path)},
+                       capture_output=True, timeout=5)
+    assert p.returncode == 1 and not p.stderr
+    assert p.stdout == b'{"VERDICT": [true, true, false], "failures": {"3": "final_period"}}\n'
+    assert not list(tmp_path.iterdir())
+
+
+def test_batch_counts_nesting_only_outside_strings():
+    text = 'a\\"[' + '{[' * 24
+    p = run_checker(json.dumps([text]).encode(), '--batch')
+    assert p.returncode == 0 and not p.stderr
+    assert json.loads(p.stdout) == {'VERDICT': [True], 'failures': {}}
+
+
+@pytest.mark.parametrize(
+    'args, payload, error',
+    [
+        pytest.param(('--batch', '--batch'), b'\xff' * 65537, 'usage', id='duplicate'),
+        pytest.param(('--batch', '--private-argument'), b'[]', 'usage', id='extra-arg'),
+        pytest.param(('--private-argument',), b'[]', 'usage', id='unknown-arg'),
+        pytest.param(('--batch',), b'\xff' * 65537, 'too_large', id='65537-bytes'),
+        pytest.param(('--batch',), b'[]' + b' ' * 65534, 'empty_array', id='65536-bytes'),
+        pytest.param(('--batch',), b'\xff[', 'invalid_utf8', id='bad-utf8'),
+        pytest.param(('--batch',), b'["\xc0\xaf"]', 'invalid_utf8', id='overlong-utf8'),
+        pytest.param(('--batch',), '[]'.encode('utf-16'), 'invalid_utf8', id='utf16'),
+        pytest.param(('--batch',), b' \t\r\n', 'invalid_json', id='whitespace'),
+        pytest.param(('--batch',), b'[] "private input"', 'invalid_json', id='trailing-data'),
+        pytest.param(('--batch',), b'[NaN]', 'invalid_json', id='nan'),
+        pytest.param(('--batch',), b'[Infinity]', 'invalid_json', id='infinity'),
+        pytest.param(('--batch',), b'[-Infinity]', 'invalid_json', id='negative-infinity'),
+        pytest.param(('--batch',), b'[' * 4096 + b']' * 4096, 'invalid_json', id='deep'),
+        pytest.param(('--batch',), b'[' * 16 + b']' * 16, 'non_string', id='depth-16'),
+        pytest.param(('--batch',), b'[' * 17 + b']' * 17, 'invalid_json', id='depth-17'),
+        pytest.param(('--batch',), b'["\\\\",' + b'{' * 17, 'invalid_json', id='truncated'),
+        pytest.param(('--batch',), b'{"x":"\\ud800"}', 'not_array', id='object'),
+        pytest.param(('--batch',), b'"draft"', 'not_array', id='string'),
+        pytest.param(('--batch',), b'null', 'not_array', id='null'),
+        pytest.param(('--batch',), b'9' * 5000, 'not_array', id='huge-top-level-int'),
+        pytest.param(('--batch',), b'[0,' + b'"x",' * 1023 + b'"x"]', 'too_many', id='count-first'),
+        pytest.param(('--batch',), b'[' + b'"x",' * 1024 + b'"x"]', 'too_many', id='1025-strings'),
+        pytest.param(('--batch',), b'[' + b'"x",' * 1023 + b'null]', 'non_string', id='1024-items'),
+        pytest.param(('--batch',), b'[["draft"]]', 'non_string', id='nested-array'),
+        pytest.param(('--batch',), b'[{}]', 'non_string', id='nested-object'),
+        pytest.param(('--batch',), b'[true]', 'non_string', id='boolean'),
+        pytest.param(('--batch',), b'[-1.25]', 'non_string', id='decimal'),
+        pytest.param(('--batch',), b'[1e5000]', 'non_string', id='large-exponent'),
+        pytest.param(('--batch',), b'[' + b'9' * 5000 + b']', 'non_string', id='huge-int'),
+        pytest.param(('--batch',), br'["\ud800",' + b'9' * 5000 + b']', 'non_string', id='type-first'),
+        pytest.param(('--batch',), br'["private input \ud800"]', 'invalid_unicode', id='high-surrogate'),
+        pytest.param(('--batch',), br'["\ud83d\ude00","\udc00"]', 'invalid_unicode', id='low-surrogate'),
+    ],
+)
+def test_batch_rejects_malformed_input(args, payload, error):
+    result = run_checker(payload, *args)
+    assert result.returncode == 2 and not result.stderr
+    assert result.stdout == (json.dumps({'error': error}) + '\n').encode()
+
+
 def test_v1_and_native_report_bytes_are_unchanged(package):
     cmd = [sys.executable, '-I', INSPECT, '--root', package]
     original = subprocess.check_output([*cmd, '--capability', 'git'])
