@@ -5,6 +5,76 @@ A package can describe a skill, a command or both in a single
 Inspection reads local files and prints JSON. It never installs, imports or
 runs an operation.
 
+## Stage the offline starter
+
+Use Python 3.9 or newer on macOS or Linux. Start in a trusted Sylveste
+checkout. Set `CLAVAIN` to a trusted local copy of
+[Clavain at this revision](https://github.com/mistakeknot/Clavain/tree/68d905395e741e0552b1409c271fac8bd75bf736).
+Keep both sources and the output parent stationary during the copy.
+Choose a new directory outside both source trees and your project.
+
+```sh
+kit="$(mktemp -d)/starter"
+python3 -I scripts/interverse_starter.py --clavain "${CLAVAIN:?}" --out "$kit"
+```
+
+The command copies eight files, including the inspector, two example packages
+and both licenses. It checks the Clavain command against the template digest
+before writing. It prints relative source names and SHA-256 digests as JSON.
+It never downloads files, starts a model or activates a skill. A successful
+copy grants no permission to run code. Review the sources first.
+
+An existing destination is always refused. If a write fails, leave the partial
+directory unused. To retry or upgrade, choose a fresh destination. Keep the
+previous directory until the replacement works. The staged copy needs neither
+source checkout. You can move it to another machine and compare its bytes
+against the original inventory.
+
+Inspect both packages. These commands describe the capabilities you offer.
+With the three listed for `commit-subject`, you can diagnose and verify.
+Drafting also needs an explicit generator and a writable output directory.
+
+```sh
+python3 -I "$kit/interverse_package.py" --root "$kit/commit-subject" \
+  --capability git --capability python3 --capability posix-checkout
+python3 -I "$kit/interverse_package.py" --root "$kit/check-subject" \
+  --capability python3 --capability read-files
+```
+
+In the same shell, change to the root of the clean Git project you want to
+describe. Use a nonempty commit with its parents available. Set `GENERATOR`
+to an absolute path to a trusted local executable that reads a prompt on
+stdin and writes the full draft to stdout. Add any required arguments after
+the executable. The generator sees changed paths and runs with your permissions.
+Apply any network restrictions separately.
+
+```sh
+tool="$kit/commit-subject/scripts/commit-subject.py"
+python3 -I "$tool" diagnose
+bundle="$(mktemp -d)/draft"
+python3 -I "$tool" run --project example --out "$bundle" \
+  --gate independent-ci --gate maintainer --gate host-acceptance --gate signing --gate release \
+  -- "${GENERATOR:?}"
+```
+
+Save the returned `run_id` and `pin` independently of the private bundle.
+Set `RUN_ID` and `PIN` from those saved values. Keep the same project name.
+
+```sh
+python3 -I "$tool" verify --project example --bundle "$bundle" \
+  --run "${RUN_ID:?}" --pin "${PIN:?}"
+python3 -I "$kit/check-subject/scripts/check-subject.py" < "$bundle/subject.txt"
+```
+
+For a second host, transfer the bundle privately. Use the same clean revision,
+set the paths for that host and append `--relocated` to the verify command.
+The result `verified-copy` preserves the source identity and open gates. It
+cannot resume a run. The separate style check exits 1 for an invalid subject.
+An agent with file access can also read
+`check-subject/skills/check-subject/SKILL.md` under the staged directory.
+See the [standalone guide](https://github.com/mistakeknot/Clavain/blob/68d905395e741e0552b1409c271fac8bd75bf736/docs/standalone.md)
+for local model examples and the limits of verification.
+
 ## Try the example
 
 From a Sylveste checkout, use Python 3.9 or newer on macOS or Linux.
@@ -69,6 +139,7 @@ unavailable root or missing platform support.
 
 ## Check individual CLI actions
 
+To assemble just the command package manually, follow the steps below.
 You can verify a Clavain draft with Git and Python on a clean checkout.
 Only drafting needs a generator. To compare the requirements, start in
 the Sylveste root. Set `CLAVAIN` to a trusted Git repository containing
