@@ -18,8 +18,8 @@ CHECKER = Path('check-subject/scripts/check-subject.py')
 SKILL = Path('check-subject/skills/check-subject/SKILL.md')
 
 
-def stage(sylveste, clavain, out, rc=0):
-    cmd = [sys.executable, '-I', sylveste / START, '--clavain', clavain, '--out', out]
+def stage(sylveste, clavain, out, rc=0, *, bootstrap=()):
+    cmd = [sys.executable, '-I', *bootstrap, sylveste / START, '--clavain', clavain, '--out', out]
     p = subprocess.run(cmd, cwd=sylveste, timeout=10, capture_output=True,
                        env={'HOME': str(sylveste.parent / 'home'), 'PATH': ''})
     assert p.returncode == rc, (p.stdout, p.stderr)
@@ -117,6 +117,22 @@ def test_bad_input_writes_nothing(sources, tmp_path, case):
     assert not out.exists()
     if case == 'digest':
         assert report['error'] == 'digest-mismatch'
+
+
+def test_interrupted_copy_has_no_success_receipt(sources, tmp_path):
+    # Limit only this subprocess's regular-file writes. The JSON pipe still works.
+    bootstrap = """\
+import resource, runpy, signal, sys
+signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+resource.setrlimit(resource.RLIMIT_FSIZE, (1, 1))
+sys.argv.pop(0)
+runpy.run_path(sys.argv[0], run_name='__main__')
+"""
+    out = tmp_path / 'partial'
+    report = stage(*sources, out, 1, bootstrap=('-c', bootstrap))
+    assert out.is_dir() and any(out.iterdir())
+    assert report['error'] == 'filesystem-error' and 'files' not in report
+    assert stage(*sources, out, 1)['error'] == 'destination-exists'
 
 
 def test_protect_existing_files_and_both_sources(sources, tmp_path):
