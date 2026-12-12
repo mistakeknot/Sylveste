@@ -107,7 +107,9 @@ A draft with multiple lines can pass verification and fail the style check.
 Sylveste reserves the root `.clavain/decisions/` directory for local Clavain
 records. Git ignores new files there, including the observer's own ignore
 file, so recording a decision leaves a clean checkout ready for the next
-verification. Keep source files out of this directory.
+verification. Keep source files out of this directory. Staging a new file
+there requires `git add -f`. Save any records you need outside the checkout
+before a cleanup that removes ignored files (`git clean -X`).
 
 ### Action declarations
 
