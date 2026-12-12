@@ -1,4 +1,5 @@
 """Exercise the standalone package inspector through its public process boundary."""
+import ast
 import hashlib
 import json
 import os
@@ -184,6 +185,15 @@ def test_example_as_a_standalone_copy(tmp_path):
         assert json.loads(p.stdout)['valid'] == expected
 
 
+def test_checker_keeps_its_offline_imports():
+    tree = ast.parse((EXAMPLE / 'scripts/check-subject.py').read_bytes())
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            assert all(alias.name in {'json', 'sys'} for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            assert node.level == 0 and node.module in {'json', 'sys'}
+
+
 def run_checker(data, *args):
     return subprocess.run([sys.executable, '-I', EXAMPLE / 'scripts/check-subject.py', *args],
                           input=data, capture_output=True, timeout=5)
@@ -247,6 +257,7 @@ def test_batch_counts_nesting_only_outside_strings():
         pytest.param(('--batch',), b'["\xc0\xaf"]', 'invalid_utf8', id='overlong-utf8'),
         pytest.param(('--batch',), '[]'.encode('utf-16'), 'invalid_utf8', id='utf16'),
         pytest.param(('--batch',), b' \t\r\n', 'invalid_json', id='whitespace'),
+        pytest.param(('--batch',), b'\xef\xbb\xbf["Draft"]', 'invalid_json', id='bom'),
         pytest.param(('--batch',), b'[] "private input"', 'invalid_json', id='trailing-data'),
         pytest.param(('--batch',), b'[NaN]', 'invalid_json', id='nan'),
         pytest.param(('--batch',), b'[Infinity]', 'invalid_json', id='infinity'),

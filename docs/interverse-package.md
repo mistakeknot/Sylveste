@@ -129,6 +129,11 @@ example, run it yourself with a draft on standard input.
 printf '%s\n' 'Document the local workflow' | python3 -I "$pkg/scripts/check-subject.py"
 ```
 
+With no arguments the checker reads one draft and returns `{"valid": true}`
+or `{"valid": false}` with exit 0 or 1 respectively. Starting in version
+`1.1.0`, the only other supported invocation takes a single `--batch`
+flag. Unexpected arguments return `{"error": "usage"}` and exit 2.
+
 ### Check several subjects in one call
 
 Use the trusted `check-subject` package at version `1.1.0`. Check the
@@ -156,7 +161,8 @@ one-based positions as strings. Exit 0 means all passed. Exit 1 means at
 least one failed. Both return the complete result, including an empty
 `failures` object when all pass. Exit 2 returns only an `error` code for
 invalid arguments or input. Keep that separate from a failed style check.
-The checker reports invalid JSON for nesting beyond 16 containers, even
+The checker reports `invalid_json` for a leading byte order mark or
+nesting beyond 16 containers, even
 on Python versions that can parse deeper input. Brackets inside a draft
 do not count. Use the command output directly for repeatable decisions.
 A style result grants no approval to commit.
