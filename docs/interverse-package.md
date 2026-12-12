@@ -64,6 +64,61 @@ sorted keys and no whitespace. Hash the ASCII bytes of
 `interverse.starter.kit/v1`, one LF byte and the JSON, with no final LF,
 using SHA-256. The kit digest and the draft bundle pin serve different checks.
 
+### Build a single file for another host
+
+After checking the starter, you can carry both commands in one Python
+archive. Use a new output path outside the kit and the project. The build
+directory must support hard links. From the trusted Sylveste checkout, run
+
+```sh
+app="${parent:?}/subject.pyz"
+python3 -I -S scripts/build_subject_app.py "${kit:?}" "$app"
+```
+
+The builder checks the hashes of the two commands, the skill and both
+licenses. It packages those five files with a fixed launcher. It never
+executes kit code or overwrites an existing output. The archive needs no
+extraction, model weights or host configuration. Keep the original kit if
+you want to inspect its package manifests.
+
+Compare the printed `sha256` with the expected archive digest. For this
+revision the digest is
+`a0b98c2acb5e17d35a93f9f953514c80a08b3ea292cf095dc524c4bb954814f9`.
+On each host, set `app` to the archive's absolute path and `expected` to the
+digest from a trusted source independent of the transfer. Check the whole
+file before running it. Keep it and its parent directory unchanged during use.
+
+```sh
+python3 -I -S -c '
+import hashlib, sys
+from pathlib import Path
+sys.exit(hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest() != sys.argv[2])
+' "${app:?}" "${expected:?}" && python3 -I -S -B "$app" --list
+```
+
+Stop on failure. Expect `diagnose`, `run`, `verify` and `check`. The first
+three accept the same arguments as the draft command below. Use `--skill`
+to read the instructions or `check --batch` to check an array of drafts.
+Only `run` needs a generator. Try these commands in a clean checkout.
+
+```sh
+python3 -I -S -B "$app" diagnose
+printf '%s\n' 'Document the handoff' | python3 -I -S -B "$app" check
+```
+
+To verify a private draft on another host, use the same clean revision
+and project name. Obtain the original run ID and packet pin independently
+of the bundle. The archive digest and packet pin cover different files.
+
+```sh
+python3 -I -S -B "$app" verify --project example --bundle "${bundle:?}" \
+  --run "${RUN_ID:?}" --pin "${PIN:?}" --relocated
+```
+
+Expect `verified-copy`, `acceptance` false and the original open gates.
+This checks the evidence. Review the draft against the change before use.
+A passing style check cannot establish accuracy or approve a commit.
+
 ### Inspect and use the kit
 
 Inspect both packages. These commands describe the capabilities you offer.
