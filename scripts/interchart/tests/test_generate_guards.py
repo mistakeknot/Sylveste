@@ -1196,3 +1196,333 @@ def test_atomic_replacement_preserves_file_modes_and_creates_0644_new_files(inte
     assert "Generated:" in res_640.stdout
     assert stat.S_IMODE(out.stat().st_mode) == 0o640
     assert stat.S_IMODE(scan_cache.stat().st_mode) == 0o640
+
+
+def _build_r4_invalid_baseline(interchart_dir, kind):
+    """Build R3→R4 regression payloads covering terminator, duplicate-key, and nodes-array bypasses."""
+    real_244_json = (interchart_dir / "data" / "scan.json").read_text(encoding="utf-8").strip()
+    if kind == "newline-and-continuation-244":
+        return (
+            '<html><body><script>\n'
+            'const data = {"stats":{"nodes":1},"nodes":[{}]}\n'
+            f'  && {real_244_json};\n'
+            '</script></body></html>\n'
+        )
+    if kind == "newline-or-continuation-244":
+        return (
+            '<html><body><script>\n'
+            'const data = {"stats":{"nodes":1},"nodes":[{}]}\n'
+            f'  || {real_244_json};\n'
+            '</script></body></html>\n'
+        )
+    if kind == "newline-nullish-continuation-244":
+        return (
+            '<html><body><script>\n'
+            'const data = {"stats":{"nodes":1},"nodes":[{}]}\n'
+            f'  ?? {real_244_json};\n'
+            '</script></body></html>\n'
+        )
+    if kind == "comma-continuation":
+        return (
+            '<html><body><script>\n'
+            'const data = {"stats":{"nodes":1},"nodes":[{}]}\n'
+            '  , extra = 1;\n'
+            '</script></body></html>\n'
+        )
+    if kind == "plus-continuation":
+        return (
+            '<html><body><script>\n'
+            'const data = {"stats":{"nodes":1},"nodes":[{}]}\n'
+            '  + "";\n'
+            '</script></body></html>\n'
+        )
+    if kind == "member-dot-continuation":
+        return (
+            '<html><body><script>\n'
+            'const data = {"stats":{"nodes":1},"nodes":[{}]}\n'
+            '  .stats;\n'
+            '</script></body></html>\n'
+        )
+    if kind == "bracket-continuation":
+        return (
+            '<html><body><script>\n'
+            'const data = {"stats":{"nodes":1},"nodes":[{}]}\n'
+            '  ["stats"];\n'
+            '</script></body></html>\n'
+        )
+    if kind == "call-paren-continuation":
+        return (
+            '<html><body><script>\n'
+            'const data = {"stats":{"nodes":1},"nodes":[{}]}\n'
+            '  ();\n'
+            '</script></body></html>\n'
+        )
+    if kind == "ternary-continuation":
+        return (
+            '<html><body><script>\n'
+            'const data = {"stats":{"nodes":1},"nodes":[{}]}\n'
+            '  ? 1 : 2;\n'
+            '</script></body></html>\n'
+        )
+    if kind == "cr-comment-continuation-244":
+        return (
+            '<html><body><script>\n'
+            'const data = {"stats":{"nodes":1},"nodes":[{}]} // note\r'
+            f'  && {real_244_json}\n;\n'
+            '</script></body></html>\n'
+        )
+    if kind == "bare-newline-eof-244":
+        return f'<html><body><script>const data = {real_244_json}\n</script></body></html>\n'
+    if kind == "eof-without-semicolon-244":
+        return f'<html><body><script>const data = {real_244_json}</script></body></html>\n'
+    if kind == "bare-newline-next-stmt-244":
+        return (
+            f'<html><body><script>const data = {real_244_json}\n'
+            'const TYPE_COLORS = {};\n</script></body></html>\n'
+        )
+    if kind == "dup-key-stats-nodes":
+        return (
+            '<html><body><script>'
+            'const data = {"stats":{"nodes":244,"nodes":1},"nodes":[{}]};'
+            '</script></body></html>\n'
+        )
+    if kind == "dup-key-unicode-escape-nodes":
+        return (
+            '<html><body><script>'
+            'const data = {"stats":{"nodes":244,"\\u006eodes":1},"nodes":[{}]};'
+            '</script></body></html>\n'
+        )
+    if kind == "dup-key-top-level-stats":
+        return (
+            '<html><body><script>'
+            'const data = {"stats":{"nodes":244},"stats":{"nodes":1},"nodes":[{}]};'
+            '</script></body></html>\n'
+        )
+    if kind == "dup-key-top-level-nodes":
+        return (
+            '<html><body><script>'
+            'const data = {"stats":{"nodes":1},"nodes":[{"id":"a"},{"id":"b"}],"nodes":[{}]};'
+            '</script></body></html>\n'
+        )
+    if kind == "dup-key-nested-node-obj":
+        return (
+            '<html><body><script>'
+            'const data = {"stats":{"nodes":1},"nodes":[{"id":"a","id":"b"}]};'
+            '</script></body></html>\n'
+        )
+    if kind == "missing-nodes-array":
+        return (
+            '<html><body><script>'
+            'const data = {"stats":{"nodes":1}};'
+            '</script></body></html>\n'
+        )
+    if kind == "non-array-nodes-object":
+        return (
+            '<html><body><script>'
+            'const data = {"stats":{"nodes":1},"nodes":{}};'
+            '</script></body></html>\n'
+        )
+    if kind == "non-array-nodes-null":
+        return (
+            '<html><body><script>'
+            'const data = {"stats":{"nodes":1},"nodes":null};'
+            '</script></body></html>\n'
+        )
+    if kind == "non-object-nodes-element":
+        return (
+            '<html><body><script>'
+            'const data = {"stats":{"nodes":1},"nodes":[null]};'
+            '</script></body></html>\n'
+        )
+    raise AssertionError(f"unknown R4 baseline kind: {kind}")
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "newline-and-continuation-244",
+        "newline-or-continuation-244",
+        "newline-nullish-continuation-244",
+        "comma-continuation",
+        "plus-continuation",
+        "member-dot-continuation",
+        "bracket-continuation",
+        "call-paren-continuation",
+        "ternary-continuation",
+        "cr-comment-continuation-244",
+        "bare-newline-eof-244",
+        "eof-without-semicolon-244",
+        "bare-newline-next-stmt-244",
+    ],
+)
+def test_r4_guard2_rejects_missing_semicolon_and_continuation_expressions(interchart_dir, tmp_path, kind):
+    """R4 Finding #1 (R3 FAIL -> R4 PASS): require explicit ';' immediately after const data = { ... }."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    out = tmp_path / f"{kind}.html"
+    out.write_text(_build_r4_invalid_baseline(interchart_dir, kind), encoding="utf-8")
+    before_html = out.read_bytes()
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
+
+    env = {**os.environ, "INTERCHART_SCAN_CACHE": str(scan_cache)}
+    result = _run(interchart_dir / "generate.sh", root, out, env=env)
+
+    assert result.returncode == 3, f"{kind}: expected exit 3, got {result.returncode}, stderr={result.stderr!r}"
+    assert "REFUSING TO WRITE" in result.stderr
+    assert 'explicit ";"' in result.stderr
+    assert out.read_bytes() == before_html, f"{kind}: existing output HTML must be preserved byte-identically"
+    assert scan_cache.read_bytes() == before_cache, f"{kind}: scan cache must be preserved byte-identically"
+
+
+@pytest.mark.parametrize(
+    "kind,expected_err",
+    [
+        ("dup-key-stats-nodes", 'duplicate JSON key "nodes"'),
+        ("dup-key-unicode-escape-nodes", 'duplicate JSON key "nodes"'),
+        ("dup-key-top-level-stats", 'duplicate JSON key "stats"'),
+        ("dup-key-top-level-nodes", 'duplicate JSON key "nodes"'),
+        ("dup-key-nested-node-obj", 'duplicate JSON key "id"'),
+        ("missing-nodes-array", "missing required nodes array"),
+        ("non-array-nodes-object", "missing required nodes array"),
+        ("non-array-nodes-null", "missing required nodes array"),
+        ("non-object-nodes-element", "nodes[0] must be a JSON object"),
+    ],
+)
+def test_r4_guard2_rejects_duplicate_json_keys_and_missing_or_invalid_nodes(
+    interchart_dir, tmp_path, kind, expected_err
+):
+    """R4 Finding #2 (R3 FAIL -> R4 PASS): reject duplicate JSON keys at any depth and require nodes array."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    out = tmp_path / f"{kind}.html"
+    out.write_text(_build_r4_invalid_baseline(interchart_dir, kind), encoding="utf-8")
+    before_html = out.read_bytes()
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
+
+    env = {**os.environ, "INTERCHART_SCAN_CACHE": str(scan_cache)}
+    result = _run(interchart_dir / "generate.sh", root, out, env=env)
+
+    assert result.returncode == 3, f"{kind}: expected exit 3, got {result.returncode}, stderr={result.stderr!r}"
+    assert "REFUSING TO WRITE" in result.stderr
+    assert expected_err in result.stderr
+    assert out.read_bytes() == before_html, f"{kind}: existing output HTML must be preserved byte-identically"
+    assert scan_cache.read_bytes() == before_cache, f"{kind}: scan cache must be preserved byte-identically"
+
+
+@pytest.mark.parametrize(
+    "kind,expected_err",
+    [
+        ("newline-and-continuation-244", 'explicit ";"'),
+        ("bare-newline-eof-244", 'explicit ";"'),
+        ("dup-key-stats-nodes", 'duplicate JSON key "nodes"'),
+        ("dup-key-top-level-stats", 'duplicate JSON key "stats"'),
+        ("dup-key-top-level-nodes", 'duplicate JSON key "nodes"'),
+        ("missing-nodes-array", "missing required nodes array"),
+        ("non-array-nodes-object", "missing required nodes array"),
+    ],
+)
+def test_r4_regenerate_and_deploy_fails_closed_on_continuation_dup_keys_and_missing_nodes(
+    interchart_dir, tmp_path, kind, expected_err
+):
+    """R4 Findings #1 & #2 (R3 FAIL -> R4 PASS): deploy wrapper exits 3 and preserves repo & cache."""
+    canonical_url = "https://github.com/gensysven/gsvdotcom.git"
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    published_bytes = _build_r4_invalid_baseline(interchart_dir, kind).encode("utf-8")
+
+    bare, checkout = _init_gsvdotcom_fixture(tmp_path, published_bytes, canonical_url)
+    before_bare_sha = _git(bare, "rev-parse", "refs/heads/main").stdout.strip()
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
+
+    harness_bin = _make_git_fetch_push_harness(tmp_path, canonical_url, bare)
+    env = _clean_git_env(extra_path=harness_bin)
+    env["INTERCHART_SCAN_CACHE"] = str(scan_cache)
+    env["TMPDIR"] = str(tmp_path)
+
+    result = _run(interchart_dir / "regenerate-and-deploy.sh", root, checkout, env=env)
+
+    assert result.returncode == 3, f"{kind}: expected exit 3, got {result.returncode}, stderr={result.stderr!r}"
+    assert "REFUSING TO WRITE" in result.stderr
+    assert expected_err in result.stderr
+    assert _git(bare, "rev-parse", "refs/heads/main").stdout.strip() == before_bare_sha
+    assert (
+        _git(bare, "show", "refs/heads/main:public/interchart/embed/index.html").stdout.encode("utf-8")
+        == published_bytes
+    )
+    assert (checkout / "public" / "interchart" / "embed" / "index.html").read_bytes() == published_bytes
+    assert scan_cache.read_bytes() == before_cache
+
+    worktrees = [
+        line for line in _git(checkout, "worktree", "list", "--porcelain").stdout.splitlines()
+        if line.startswith("worktree ")
+    ]
+    assert len(worktrees) == 1, f"{kind}: detached worktree leaked: {worktrees}"
+
+
+def test_r4_strict_parser_accepts_real_generated_html_and_detects_244_collapse(
+    interchart_dir, repo_root, tmp_path
+):
+    """Real generate.sh output and checked-in 244-node diagram pass strict parsing and enforce Guard 2."""
+    # 1. Template explicitly terminates const data with ';'
+    tmpl = (interchart_dir / "templates" / "ecosystem.html").read_text(encoding="utf-8")
+    assert "const data = /*DATA_PLACEHOLDER*/;" in tmpl
+
+    # 2. Repeated generation on genuine generate.sh output passes strict parser cleanly.
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    out = tmp_path / "ecosystem.html"
+    scan_cache = tmp_path / "scan.json"
+    env = {**os.environ, "INTERCHART_SCAN_CACHE": str(scan_cache)}
+
+    first = _run(interchart_dir / "generate.sh", root, out, env=env)
+    assert first.returncode == 0, first.stderr
+    assert "Generated:" in first.stdout
+
+    second = _run(interchart_dir / "generate.sh", root, out, env=env)
+    assert second.returncode == 0, second.stderr
+    assert "Unchanged:" in second.stdout
+
+    # 3. Genuine checked-in 244-node ecosystem.html parses cleanly and trips Guard 2 on a 40-node scan.
+    genuine_244 = repo_root / "docs" / "diagrams" / "ecosystem.html"
+    baseline_copy = tmp_path / "genuine-244.html"
+    baseline_copy.write_bytes(genuine_244.read_bytes())
+    before_html = baseline_copy.read_bytes()
+
+    cache_244 = tmp_path / "scan-244.json"
+    cache_244.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = cache_244.read_bytes()
+
+    collapse = _run(
+        interchart_dir / "generate.sh",
+        root,
+        baseline_copy,
+        env={**os.environ, "INTERCHART_SCAN_CACHE": str(cache_244)},
+    )
+    assert collapse.returncode == 3, collapse.stderr
+    assert "scan collapsed: 244 nodes" in collapse.stderr
+    assert baseline_copy.read_bytes() == before_html
+    assert cache_244.read_bytes() == before_cache
+
+    # 4. Whitespace/comment before explicit ';' is still valid and enforces Guard 2 against 244 nodes.
+    real_244_json = (interchart_dir / "data" / "scan.json").read_text(encoding="utf-8").strip()
+    comment_semi = tmp_path / "comment-before-semicolon.html"
+    comment_semi.write_text(
+        f'<html><body><script>const data = {real_244_json} /* trailing comment */ ;</script></body></html>\n',
+        encoding="utf-8",
+    )
+    before_comment_semi = comment_semi.read_bytes()
+    collapse_comment = _run(
+        interchart_dir / "generate.sh",
+        root,
+        comment_semi,
+        env={**os.environ, "INTERCHART_SCAN_CACHE": str(cache_244)},
+    )
+    assert collapse_comment.returncode == 3, collapse_comment.stderr
+    assert "scan collapsed: 244 nodes" in collapse_comment.stderr
+    assert comment_semi.read_bytes() == before_comment_semi
+    assert cache_244.read_bytes() == before_cache

@@ -267,6 +267,10 @@ function extractJsonObjectSpan(src, startIdx) {
   return null;
 }
 
+function isJsLineTerminator(ch) {
+  return ch === '\n' || ch === '\r' || ch === '\u2028' || ch === '\u2029';
+}
+
 function skipWsAndComments(src, idx) {
   let i = idx;
   while (i < src.length) {
@@ -274,7 +278,7 @@ function skipWsAndComments(src, idx) {
       i++;
     } else if (src[i] === '/' && src[i + 1] === '/') {
       i += 2;
-      while (i < src.length && src[i] !== '\n') i++;
+      while (i < src.length && !isJsLineTerminator(src[i])) i++;
     } else if (src[i] === '/' && src[i + 1] === '*') {
       const end = src.indexOf('*/', i + 2);
       if (end === -1) return -1;
@@ -284,6 +288,173 @@ function skipWsAndComments(src, idx) {
     }
   }
   return i;
+}
+
+function parseStrictJson(text) {
+  let pos = 0;
+  const len = text.length;
+  const MAX_DEPTH = 512;
+
+  function syntaxErr(msg) {
+    return new SyntaxError(`${msg} at position ${pos}`);
+  }
+
+  function skipWs() {
+    while (pos < len) {
+      const c = text.charCodeAt(pos);
+      if (c === 0x20 || c === 0x09 || c === 0x0a || c === 0x0d) pos++;
+      else break;
+    }
+  }
+
+  function parseString() {
+    if (text[pos] !== '"') throw syntaxErr('expected string');
+    pos++;
+    let out = '';
+    let chunkStart = pos;
+    while (pos < len) {
+      const code = text.charCodeAt(pos);
+      if (code === 0x22) {
+        out += text.slice(chunkStart, pos);
+        pos++;
+        return out;
+      }
+      if (code < 0x20) throw syntaxErr('unescaped control character in string');
+      if (code === 0x5c) {
+        out += text.slice(chunkStart, pos);
+        pos++;
+        if (pos >= len) throw syntaxErr('unterminated escape in string');
+        const esc = text[pos++];
+        if (esc === '"') out += '"';
+        else if (esc === '\\') out += '\\';
+        else if (esc === '/') out += '/';
+        else if (esc === 'b') out += '\b';
+        else if (esc === 'f') out += '\f';
+        else if (esc === 'n') out += '\n';
+        else if (esc === 'r') out += '\r';
+        else if (esc === 't') out += '\t';
+        else if (esc === 'u') {
+          if (pos + 4 > len) throw syntaxErr('incomplete unicode escape');
+          const hex = text.slice(pos, pos + 4);
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw syntaxErr('invalid unicode escape');
+          out += String.fromCharCode(parseInt(hex, 16));
+          pos += 4;
+        } else {
+          throw syntaxErr(`invalid escape character "\\${esc}"`);
+        }
+        chunkStart = pos;
+        continue;
+      }
+      pos++;
+    }
+    throw syntaxErr('unterminated string');
+  }
+
+  function parseNumber() {
+    const start = pos;
+    if (text[pos] === '-') pos++;
+    if (pos >= len) throw syntaxErr('invalid number');
+    if (text[pos] === '0') {
+      pos++;
+      if (pos < len && text[pos] >= '0' && text[pos] <= '9') {
+        throw syntaxErr('leading zeros are not allowed in JSON numbers');
+      }
+    } else if (text[pos] >= '1' && text[pos] <= '9') {
+      while (pos < len && text[pos] >= '0' && text[pos] <= '9') pos++;
+    } else {
+      throw syntaxErr('invalid number');
+    }
+    if (pos < len && text[pos] === '.') {
+      pos++;
+      if (pos >= len || text[pos] < '0' || text[pos] > '9') {
+        throw syntaxErr('invalid fractional number');
+      }
+      while (pos < len && text[pos] >= '0' && text[pos] <= '9') pos++;
+    }
+    if (pos < len && (text[pos] === 'e' || text[pos] === 'E')) {
+      pos++;
+      if (pos < len && (text[pos] === '+' || text[pos] === '-')) pos++;
+      if (pos >= len || text[pos] < '0' || text[pos] > '9') {
+        throw syntaxErr('invalid exponent in number');
+      }
+      while (pos < len && text[pos] >= '0' && text[pos] <= '9') pos++;
+    }
+    return Number(text.slice(start, pos));
+  }
+
+  function parseArray(depth) {
+    if (depth > MAX_DEPTH) throw syntaxErr('maximum JSON nesting depth exceeded');
+    pos++;
+    const arr = [];
+    skipWs();
+    if (pos < len && text[pos] === ']') {
+      pos++;
+      return arr;
+    }
+    while (true) {
+      skipWs();
+      arr.push(parseValue(depth + 1));
+      skipWs();
+      if (pos >= len) throw syntaxErr('unterminated array');
+      if (text[pos] === ']') {
+        pos++;
+        return arr;
+      }
+      if (text[pos] !== ',') throw syntaxErr('expected "," or "]" in array');
+      pos++;
+    }
+  }
+
+  function parseObject(depth) {
+    if (depth > MAX_DEPTH) throw syntaxErr('maximum JSON nesting depth exceeded');
+    pos++;
+    const obj = Object.create(null);
+    const seen = new Set();
+    skipWs();
+    if (pos < len && text[pos] === '}') {
+      pos++;
+      return obj;
+    }
+    while (true) {
+      skipWs();
+      if (pos >= len || text[pos] !== '"') throw syntaxErr('expected string key in object');
+      const key = parseString();
+      if (seen.has(key)) throw syntaxErr(`duplicate JSON key ${JSON.stringify(key)}`);
+      seen.add(key);
+      skipWs();
+      if (pos >= len || text[pos] !== ':') throw syntaxErr('expected ":" after object key');
+      pos++;
+      skipWs();
+      obj[key] = parseValue(depth + 1);
+      skipWs();
+      if (pos >= len) throw syntaxErr('unterminated object');
+      if (text[pos] === '}') {
+        pos++;
+        return obj;
+      }
+      if (text[pos] !== ',') throw syntaxErr('expected "," or "}" in object');
+      pos++;
+    }
+  }
+
+  function parseValue(depth) {
+    skipWs();
+    if (pos >= len) throw syntaxErr('unexpected end of JSON');
+    const ch = text[pos];
+    if (ch === '{') return parseObject(depth);
+    if (ch === '[') return parseArray(depth);
+    if (ch === '"') return parseString();
+    if (ch === '-' || (ch >= '0' && ch <= '9')) return parseNumber();
+    if (text.startsWith('true', pos)) { pos += 4; return true; }
+    if (text.startsWith('false', pos)) { pos += 5; return false; }
+    if (text.startsWith('null', pos)) { pos += 4; return null; }
+    throw syntaxErr(`unexpected token ${JSON.stringify(ch)}`);
+  }
+
+  const value = parseValue(0);
+  skipWs();
+  if (pos !== len) throw syntaxErr(`unexpected trailing token ${JSON.stringify(text[pos])}`);
+  return value;
 }
 
 function scanScriptForDataAssignments(src) {
@@ -342,7 +513,7 @@ function scanScriptForDataAssignments(src) {
     }
     if (ch === '/' && src[i + 1] === '/') {
       i += 2;
-      while (i < len && src[i] !== '\n') i++;
+      while (i < len && !isJsLineTerminator(src[i])) i++;
       continue;
     }
     if (ch === '/' && src[i + 1] === '*') {
@@ -393,7 +564,7 @@ function scanScriptForDataAssignments(src) {
             while (i < len && /[a-z]/i.test(src[i])) i++;
             closed = true;
             break;
-          } else if (rc === '\n') {
+          } else if (isJsLineTerminator(rc)) {
             return { ok: false, error: 'unterminated regex literal in <script>' };
           }
           i++;
@@ -496,31 +667,15 @@ function scanScriptForDataAssignments(src) {
           if (!span) {
             return { ok: false, error: 'unterminated JSON object in embedded data assignment' };
           }
-          let afterIdx = span.endIdx;
-          let sawNewline = false;
-          while (afterIdx < len) {
-            if (src[afterIdx] === '\n' || src[afterIdx] === '\r') {
-              sawNewline = true;
-              afterIdx++;
-            } else if (src[afterIdx] === ' ' || src[afterIdx] === '\t') {
-              afterIdx++;
-            } else if (src[afterIdx] === '/' && src[afterIdx + 1] === '/') {
-              afterIdx += 2;
-              while (afterIdx < len && src[afterIdx] !== '\n') afterIdx++;
-            } else if (src[afterIdx] === '/' && src[afterIdx + 1] === '*') {
-              const cend = src.indexOf('*/', afterIdx + 2);
-              if (cend === -1) return { ok: false, error: 'unclosed comment after embedded data payload' };
-              if (src.slice(afterIdx, cend).includes('\n')) sawNewline = true;
-              afterIdx = cend + 2;
-            } else {
-              break;
-            }
+          const afterIdx = skipWsAndComments(src, span.endIdx);
+          if (afterIdx === -1) {
+            return { ok: false, error: 'unclosed comment after embedded data payload' };
           }
-          if (afterIdx < len && src[afterIdx] !== ';' && !sawNewline) {
-            return { ok: false, error: 'unexpected trailing expression after embedded data payload' };
+          if (afterIdx >= len || src[afterIdx] !== ';') {
+            return { ok: false, error: 'embedded data payload must be terminated by an explicit ";"' };
           }
           matches.push({ decl: 'const', raw: span.raw });
-          i = (afterIdx < len && src[afterIdx] === ';') ? afterIdx + 1 : span.endIdx;
+          i = afterIdx + 1;
           prevTokType = 'punct';
           prevTokVal = ';';
           recentTopTokens = [{ type: 'punct', val: ';' }];
@@ -582,7 +737,7 @@ if (allMatches[0].decl !== 'const') {
 
 let payload;
 try {
-  payload = JSON.parse(allMatches[0].raw);
+  payload = parseStrictJson(allMatches[0].raw);
 } catch (err) {
   fail(`embedded data payload is not valid JSON: ${err.message}`);
 }
@@ -595,16 +750,20 @@ if (!payload.stats || typeof payload.stats !== 'object' || Array.isArray(payload
 }
 
 const statsNodes = payload.stats.nodes;
-if (typeof statsNodes !== 'number' || !Number.isInteger(statsNodes) || statsNodes <= 0) {
+if (typeof statsNodes !== 'number' || !Number.isSafeInteger(statsNodes) || statsNodes <= 0) {
   fail(`embedded data payload has invalid non-positive stats.nodes (${JSON.stringify(statsNodes)})`);
 }
 
-if (Object.prototype.hasOwnProperty.call(payload, 'nodes')) {
-  if (!Array.isArray(payload.nodes)) {
-    fail('embedded data payload has non-array nodes field');
-  }
-  if (payload.nodes.length !== statsNodes) {
-    fail(`embedded data payload stats.nodes (${statsNodes}) does not match nodes.length (${payload.nodes.length})`);
+if (!Array.isArray(payload.nodes)) {
+  fail('embedded data payload missing required nodes array');
+}
+if (payload.nodes.length !== statsNodes) {
+  fail(`embedded data payload stats.nodes (${statsNodes}) does not match nodes.length (${payload.nodes.length})`);
+}
+for (let k = 0; k < payload.nodes.length; k++) {
+  const entry = payload.nodes[k];
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+    fail(`embedded data payload nodes[${k}] must be a JSON object`);
   }
 }
 
