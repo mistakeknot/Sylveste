@@ -23,11 +23,16 @@ LIVE_URL="https://generalsystemsventures.com/interchart/"
 LOCK_FILE="${TMPDIR:-/tmp}/interchart-publish-${UID:-unknown}.lock"
 SCAN_CACHE="${INTERCHART_SCAN_CACHE:-$INTERCHART_DIR/data/scan.json}"
 
-# Canonical GitHub identities for the approved gsvdotcom repository owned by
-# mistakeknot or gensysven. Exact anchored match only — never substring matching.
-is_canonical_gsvdotcom_url() {
+# Canonical GitHub identities for the active gensysven site repository
+# (gensysven/gsvdotcom and its documented alias gensysven/generalsystemsventures).
+# Archived mistakeknot/gsvdotcom is explicitly rejected. Exact anchored match only.
+canonical_gsvdotcom_identity() {
   local url="$1"
-  [[ "$url" =~ ^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)(mistakeknot|gensysven)/gsvdotcom(\.git)?$ ]]
+  if [[ "$url" =~ ^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)(gensysven/(gsvdotcom|generalsystemsventures))(\.git)?$ ]]; then
+    printf '%s\n' "${BASH_REMATCH[2]}"
+    return 0
+  fi
+  return 1
 }
 
 validate_deploy_destination() {
@@ -50,15 +55,21 @@ validate_deploy_destination() {
     return 1
   fi
 
-  local fetch_urls push_urls url
+  local fetch_urls push_urls url identity canonical_identity=""
   fetch_urls="$(git -C "$repo_root" remote get-url --all "$remote_name" 2>/dev/null || true)"
   if [ -z "$fetch_urls" ]; then
     echo "interchart: expected canonical gsvdotcom origin, found '<missing>'" >&2
     return 1
   fi
   while IFS= read -r url; do
-    if ! is_canonical_gsvdotcom_url "$url"; then
+    if ! identity="$(canonical_gsvdotcom_identity "$url")"; then
       echo "interchart: refusing unapproved gsvdotcom origin fetch URL '$url'" >&2
+      return 1
+    fi
+    if [ -z "$canonical_identity" ]; then
+      canonical_identity="$identity"
+    elif [ "$identity" != "$canonical_identity" ]; then
+      echo "interchart: refusing mixed gsvdotcom origin fetch URLs ('$canonical_identity' vs '$identity' from '$url')" >&2
       return 1
     fi
   done <<< "$fetch_urls"
@@ -69,8 +80,12 @@ validate_deploy_destination() {
     return 1
   fi
   while IFS= read -r url; do
-    if ! is_canonical_gsvdotcom_url "$url"; then
+    if ! identity="$(canonical_gsvdotcom_identity "$url")"; then
       echo "interchart: refusing unapproved gsvdotcom origin push URL '$url'" >&2
+      return 1
+    fi
+    if [ "$identity" != "$canonical_identity" ]; then
+      echo "interchart: refusing mixed gsvdotcom origin fetch/push URLs ('$canonical_identity' vs '$identity' from '$url')" >&2
       return 1
     fi
   done <<< "$push_urls"
@@ -124,11 +139,12 @@ if ! git -C "$GSVDOTCOM_ROOT" rev-parse --verify --quiet "refs/remotes/$TARGET_R
 fi
 git -C "$GSVDOTCOM_ROOT" worktree add --quiet --detach "$WORKTREE_DIR" "refs/remotes/$TARGET_REMOTE/$TARGET_BRANCH"
 
-BASELINE_HTML=""
-if [ -f "$WORKTREE_DIR/$TARGET_REL" ]; then
-  BASELINE_HTML="$WORKTREE_DIR/$TARGET_REL"
-  cp -f "$BASELINE_HTML" "$TMPHTML"
+BASELINE_HTML="$WORKTREE_DIR/$TARGET_REL"
+if [ ! -f "$BASELINE_HTML" ] || [ ! -r "$BASELINE_HTML" ]; then
+  echo "interchart: REFUSING TO WRITE — published baseline missing or unreadable at $TARGET_REL in $TARGET_REMOTE/$TARGET_BRANCH" >&2
+  exit 3
 fi
+cp -f "$BASELINE_HTML" "$TMPHTML"
 
 # Generate into the temp file while refreshing the checked-in scan cache only
 # after all guards (including Guard 2 against BASELINE_HTML) pass.

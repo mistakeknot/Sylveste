@@ -115,24 +115,543 @@ if [ "$NODE_COUNT" -lt "$MIN_NODES" ]; then
   Override with INTERCHART_MIN_NODES=<n> only if the shrink is real."
 fi
 
-BASELINE_HTML="${INTERCHART_BASELINE_HTML:-$OUTPUT}"
-OLD_NODES=""
-if [ -f "$BASELINE_HTML" ]; then
-  OLD_NODES=$(node -e "
-    const fs = require('fs');
-    const text = fs.readFileSync(process.argv[1], 'utf8');
-    const m = text.match(/\"nodes\"\s*:\s*(\d+)/);
-    if (m) process.stdout.write(m[1]);
-  " "$BASELINE_HTML")
+BASELINE_HTML=""
+REQUIRE_BASELINE=0
+if [ -n "${INTERCHART_BASELINE_HTML:-}" ]; then
+  BASELINE_HTML="$INTERCHART_BASELINE_HTML"
+  REQUIRE_BASELINE=1
+elif [ -e "$OUTPUT" ] || [ -L "$OUTPUT" ]; then
+  BASELINE_HTML="$OUTPUT"
+  REQUIRE_BASELINE=1
 fi
-if [ -n "$OLD_NODES" ] && [ "$OLD_NODES" -gt 0 ]; then
-  if node -e "process.exit(($NODE_COUNT < $OLD_NODES * $COLLAPSE_RATIO) ? 0 : 1)"; then
-    pct=$(node -e "console.log((100*(1-$NODE_COUNT/$OLD_NODES)).toFixed(1))")
+
+extract_baseline_node_count() {
+  node - "$1" <<'NODE'
+'use strict';
+
+const fs = require('fs');
+
+function fail(msg) {
+  process.stderr.write(msg + '\n');
+  process.exit(1);
+}
+
+let html;
+try {
+  html = fs.readFileSync(process.argv[2], 'utf8');
+} catch (err) {
+  fail(`cannot read baseline HTML: ${err.message}`);
+}
+
+function findTagEnd(src, startIdx) {
+  let j = startIdx;
+  let quote = null;
+  while (j < src.length) {
+    const ch = src[j];
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '>') {
+      return j;
+    }
+    j++;
+  }
+  return -1;
+}
+
+function skipRawElement(src, startIdx, tagName) {
+  const closeRe = new RegExp(`</${tagName}\\s*>`, 'ig');
+  closeRe.lastIndex = startIdx;
+  const m = closeRe.exec(src);
+  if (!m) return -1;
+  return m.index + m[0].length;
+}
+
+function extractInlineScripts(src) {
+  const scripts = [];
+  let i = 0;
+  const len = src.length;
+  while (i < len) {
+    if (src.startsWith('<!--', i)) {
+      const end = src.indexOf('-->', i + 4);
+      if (end === -1) break;
+      i = end + 3;
+      continue;
+    }
+    if (src[i] === '<') {
+      const rawMatch = /^<(style|textarea|title)(?=[\s/>])/i.exec(src.slice(i, i + 12));
+      if (rawMatch) {
+        const tagEnd = findTagEnd(src, i + rawMatch[0].length);
+        if (tagEnd === -1) return { ok: false, error: `malformed HTML: unclosed <${rawMatch[1]}> start tag` };
+        const nextIdx = skipRawElement(src, tagEnd + 1, rawMatch[1]);
+        if (nextIdx === -1) return { ok: false, error: `malformed HTML: unclosed <${rawMatch[1]}> element` };
+        i = nextIdx;
+        continue;
+      }
+      if (/^<script(?=[\s/>])/i.test(src.slice(i, i + 9))) {
+        const j = findTagEnd(src, i + 7);
+        if (j === -1) {
+          return { ok: false, error: 'malformed HTML: unclosed <script> start tag' };
+        }
+        const attrs = src.slice(i + 7, j);
+        const bodyStart = j + 1;
+        const rest = src.slice(bodyStart);
+        const closeMatch = /<\/script\s*>/i.exec(rest);
+        if (!closeMatch) {
+          return { ok: false, error: 'malformed HTML: unclosed <script> element' };
+        }
+        const body = rest.slice(0, closeMatch.index);
+        const hasSrc = /(?:^|\s)src(?:\s*=|\s|$)/i.test(attrs);
+        const typeMatch = attrs.match(/(?:^|\s)type\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+        const scriptType = typeMatch ? (typeMatch[1] || typeMatch[2] || typeMatch[3] || '').trim().toLowerCase() : '';
+        const isJsType = !scriptType || [
+          'text/javascript',
+          'application/javascript',
+          'text/ecmascript',
+          'application/ecmascript',
+          'module'
+        ].includes(scriptType);
+        if (!hasSrc && isJsType) {
+          scripts.push(body);
+        }
+        i = bodyStart + closeMatch.index + closeMatch[0].length;
+        continue;
+      }
+    }
+    i++;
+  }
+  return { ok: true, scripts };
+}
+
+const REGEX_PREV_KEYWORDS = new Set([
+  'return', 'case', 'throw', 'typeof', 'void', 'delete',
+  'in', 'instanceof', 'of', 'new', 'else', 'do', 'yield', 'await'
+]);
+
+const REGEX_PREV_PUNCT = new Set([
+  '', '(', '[', '{', ',', ';', ':', '!', '?', '=', '&', '|', '^', '~', '+', '-', '*', '%', '<', '>'
+]);
+
+function extractJsonObjectSpan(src, startIdx) {
+  if (src[startIdx] !== '{') return null;
+  let i = startIdx;
+  let depth = 0;
+  let inString = false;
+  while (i < src.length) {
+    const ch = src[i];
+    if (inString) {
+      if (ch === '\\') {
+        i += 2;
+        continue;
+      }
+      if (ch === '"') inString = false;
+      i++;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      i++;
+      continue;
+    }
+    if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        return { raw: src.slice(startIdx, i + 1), endIdx: i + 1 };
+      }
+    }
+    i++;
+  }
+  return null;
+}
+
+function skipWsAndComments(src, idx) {
+  let i = idx;
+  while (i < src.length) {
+    if (/\s/.test(src[i])) {
+      i++;
+    } else if (src[i] === '/' && src[i + 1] === '/') {
+      i += 2;
+      while (i < src.length && src[i] !== '\n') i++;
+    } else if (src[i] === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      if (end === -1) return -1;
+      i = end + 2;
+    } else {
+      break;
+    }
+  }
+  return i;
+}
+
+function scanScriptForDataAssignments(src) {
+  const matches = [];
+  let i = 0;
+  const len = src.length;
+  let braceDepth = 0;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  const templateBraceDepths = [];
+  let prevTokType = 'punct';
+  let prevTokVal = '';
+  let recentTopTokens = [];
+
+  function pushTopToken(type, val) {
+    if (braceDepth === 0 && parenDepth === 0 && bracketDepth === 0) {
+      recentTopTokens.push({ type, val });
+      if (recentTopTokens.length > 4) recentTopTokens.shift();
+    } else {
+      recentTopTokens = [];
+    }
+  }
+
+  function scanTemplateContinuation() {
+    while (i < len) {
+      if (src[i] === '\\') {
+        i += 2;
+        continue;
+      }
+      if (src[i] === '`') {
+        i++;
+        prevTokType = 'literal';
+        prevTokVal = '`';
+        pushTopToken('literal', '`');
+        return true;
+      }
+      if (src[i] === '$' && src[i + 1] === '{') {
+        templateBraceDepths.push(braceDepth);
+        braceDepth++;
+        i += 2;
+        prevTokType = 'punct';
+        prevTokVal = '{';
+        recentTopTokens = [];
+        return true;
+      }
+      i++;
+    }
+    return false;
+  }
+
+  while (i < len) {
+    const ch = src[i];
+    if (/\s/.test(ch)) {
+      i++;
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '/') {
+      i += 2;
+      while (i < len && src[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      if (end === -1) return { ok: false, error: 'unclosed block comment in <script>' };
+      i = end + 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      i++;
+      while (i < len && src[i] !== quote) {
+        if (src[i] === '\\') i++;
+        i++;
+      }
+      if (i >= len) return { ok: false, error: 'unclosed string literal in <script>' };
+      i++;
+      prevTokType = 'literal';
+      prevTokVal = quote;
+      pushTopToken('literal', quote);
+      continue;
+    }
+    if (ch === '`') {
+      i++;
+      if (!scanTemplateContinuation()) {
+        return { ok: false, error: 'unclosed template literal in <script>' };
+      }
+      continue;
+    }
+    if (ch === '/') {
+      const canBeRegex =
+        (prevTokType === 'punct' && REGEX_PREV_PUNCT.has(prevTokVal)) ||
+        (prevTokType === 'ident' && REGEX_PREV_KEYWORDS.has(prevTokVal));
+      if (canBeRegex) {
+        i++;
+        let inClass = false;
+        let closed = false;
+        while (i < len) {
+          const rc = src[i];
+          if (rc === '\\') {
+            i += 2;
+            continue;
+          }
+          if (rc === '[') inClass = true;
+          else if (rc === ']') inClass = false;
+          else if (rc === '/' && !inClass) {
+            i++;
+            while (i < len && /[a-z]/i.test(src[i])) i++;
+            closed = true;
+            break;
+          } else if (rc === '\n') {
+            return { ok: false, error: 'unterminated regex literal in <script>' };
+          }
+          i++;
+        }
+        if (!closed) return { ok: false, error: 'unterminated regex literal in <script>' };
+        prevTokType = 'literal';
+        prevTokVal = '/';
+        pushTopToken('literal', '/');
+        continue;
+      }
+      if (src[i + 1] === '=') i += 2;
+      else i++;
+      prevTokType = 'punct';
+      prevTokVal = '/';
+      pushTopToken('punct', '/');
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(ch)) {
+      let j = i + 1;
+      while (j < len && /[A-Za-z0-9_$]/.test(src[j])) j++;
+      const ident = src.slice(i, j);
+      i = j;
+      prevTokType = 'ident';
+      prevTokVal = ident;
+      pushTopToken('ident', ident);
+      continue;
+    }
+    if (/[0-9]/.test(ch)) {
+      let j = i + 1;
+      while (j < len && /[0-9a-zA-Z_.]/.test(src[j])) j++;
+      i = j;
+      prevTokType = 'number';
+      prevTokVal = '0';
+      pushTopToken('number', '0');
+      continue;
+    }
+    if (ch === '{') {
+      braceDepth++;
+      i++;
+      prevTokType = 'punct';
+      prevTokVal = '{';
+      recentTopTokens = [];
+      continue;
+    }
+    if (ch === '}') {
+      braceDepth--;
+      if (braceDepth < 0) return { ok: false, error: 'unbalanced braces in <script>' };
+      i++;
+      if (templateBraceDepths.length > 0 && braceDepth === templateBraceDepths[templateBraceDepths.length - 1]) {
+        templateBraceDepths.pop();
+        if (!scanTemplateContinuation()) {
+          return { ok: false, error: 'unclosed template literal in <script>' };
+        }
+        continue;
+      }
+      prevTokType = 'punct';
+      prevTokVal = '}';
+      pushTopToken('punct', '}');
+      continue;
+    }
+    if (ch === '(') { parenDepth++; i++; prevTokType = 'punct'; prevTokVal = '('; recentTopTokens = []; continue; }
+    if (ch === ')') {
+      parenDepth--;
+      if (parenDepth < 0) return { ok: false, error: 'unbalanced parens in <script>' };
+      i++;
+      prevTokType = 'punct';
+      prevTokVal = ')';
+      pushTopToken('punct', ')');
+      continue;
+    }
+    if (ch === '[') { bracketDepth++; i++; prevTokType = 'punct'; prevTokVal = '['; recentTopTokens = []; continue; }
+    if (ch === ']') {
+      bracketDepth--;
+      if (bracketDepth < 0) return { ok: false, error: 'unbalanced brackets in <script>' };
+      i++;
+      prevTokType = 'punct';
+      prevTokVal = ']';
+      pushTopToken('punct', ']');
+      continue;
+    }
+    if (ch === '=' && src[i + 1] !== '=' && src[i + 1] !== '>') {
+      if (braceDepth === 0 && parenDepth === 0 && bracketDepth === 0 && recentTopTokens.length >= 1) {
+        const tPrev = recentTopTokens[recentTopTokens.length - 1];
+        const tDecl = recentTopTokens.length >= 2 ? recentTopTokens[recentTopTokens.length - 2] : null;
+        const tBefore = recentTopTokens.length >= 3 ? recentTopTokens[recentTopTokens.length - 3] : null;
+        if (tPrev.type === 'ident' && tPrev.val === 'data' && (!tDecl || tDecl.val !== '.')) {
+          const validConstDecl =
+            tDecl &&
+            tDecl.type === 'ident' &&
+            tDecl.val === 'const' &&
+            (!tBefore || tBefore.val !== '.');
+          if (!validConstDecl) {
+            return { ok: false, error: 'non-canonical top-level assignment to "data" in <script>' };
+          }
+          const valStart = skipWsAndComments(src, i + 1);
+          if (valStart === -1 || valStart >= len || src[valStart] !== '{') {
+            return { ok: false, error: 'embedded data assignment is not a JSON object literal' };
+          }
+          const span = extractJsonObjectSpan(src, valStart);
+          if (!span) {
+            return { ok: false, error: 'unterminated JSON object in embedded data assignment' };
+          }
+          let afterIdx = span.endIdx;
+          let sawNewline = false;
+          while (afterIdx < len) {
+            if (src[afterIdx] === '\n' || src[afterIdx] === '\r') {
+              sawNewline = true;
+              afterIdx++;
+            } else if (src[afterIdx] === ' ' || src[afterIdx] === '\t') {
+              afterIdx++;
+            } else if (src[afterIdx] === '/' && src[afterIdx + 1] === '/') {
+              afterIdx += 2;
+              while (afterIdx < len && src[afterIdx] !== '\n') afterIdx++;
+            } else if (src[afterIdx] === '/' && src[afterIdx + 1] === '*') {
+              const cend = src.indexOf('*/', afterIdx + 2);
+              if (cend === -1) return { ok: false, error: 'unclosed comment after embedded data payload' };
+              if (src.slice(afterIdx, cend).includes('\n')) sawNewline = true;
+              afterIdx = cend + 2;
+            } else {
+              break;
+            }
+          }
+          if (afterIdx < len && src[afterIdx] !== ';' && !sawNewline) {
+            return { ok: false, error: 'unexpected trailing expression after embedded data payload' };
+          }
+          matches.push({ decl: 'const', raw: span.raw });
+          i = (afterIdx < len && src[afterIdx] === ';') ? afterIdx + 1 : span.endIdx;
+          prevTokType = 'punct';
+          prevTokVal = ';';
+          recentTopTokens = [{ type: 'punct', val: ';' }];
+          continue;
+        }
+      }
+      i++;
+      prevTokType = 'punct';
+      prevTokVal = '=';
+      pushTopToken('punct', '=');
+      continue;
+    }
+
+    const two = src.slice(i, i + 2);
+    if (two === '++' || two === '--') {
+      i += 2;
+      prevTokType = 'punct';
+      prevTokVal = two;
+      pushTopToken('punct', two);
+      continue;
+    }
+    if (two === '==' || two === '!=' || two === '<=' || two === '>=' || two === '&&' || two === '||' || two === '=>') {
+      i += 2;
+      prevTokType = 'punct';
+      prevTokVal = two[1];
+      pushTopToken('punct', two);
+      continue;
+    }
+    i++;
+    prevTokType = 'punct';
+    prevTokVal = ch;
+    pushTopToken('punct', ch);
+  }
+  if (braceDepth !== 0 || parenDepth !== 0 || bracketDepth !== 0 || templateBraceDepths.length !== 0) {
+    return { ok: false, error: 'unbalanced delimiters in <script>' };
+  }
+  return { ok: true, matches };
+}
+
+const scriptRes = extractInlineScripts(html);
+if (!scriptRes.ok) fail(scriptRes.error);
+
+const allMatches = [];
+for (const scriptBody of scriptRes.scripts) {
+  const scanRes = scanScriptForDataAssignments(scriptBody);
+  if (!scanRes.ok) fail(scanRes.error);
+  allMatches.push(...scanRes.matches);
+}
+
+if (allMatches.length === 0) {
+  fail('no embedded interchart "const data = { ... }" payload found');
+}
+if (allMatches.length > 1) {
+  fail(`ambiguous baseline: found ${allMatches.length} embedded "data" payload assignments`);
+}
+if (allMatches[0].decl !== 'const') {
+  fail(`embedded payload must use "const data = { ... }", found "${allMatches[0].decl} data"`);
+}
+
+let payload;
+try {
+  payload = JSON.parse(allMatches[0].raw);
+} catch (err) {
+  fail(`embedded data payload is not valid JSON: ${err.message}`);
+}
+
+if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+  fail('embedded data payload must be a JSON object');
+}
+if (!payload.stats || typeof payload.stats !== 'object' || Array.isArray(payload.stats)) {
+  fail('embedded data payload missing stats object');
+}
+
+const statsNodes = payload.stats.nodes;
+if (typeof statsNodes !== 'number' || !Number.isInteger(statsNodes) || statsNodes <= 0) {
+  fail(`embedded data payload has invalid non-positive stats.nodes (${JSON.stringify(statsNodes)})`);
+}
+
+if (Object.prototype.hasOwnProperty.call(payload, 'nodes')) {
+  if (!Array.isArray(payload.nodes)) {
+    fail('embedded data payload has non-array nodes field');
+  }
+  if (payload.nodes.length !== statsNodes) {
+    fail(`embedded data payload stats.nodes (${statsNodes}) does not match nodes.length (${payload.nodes.length})`);
+  }
+}
+
+process.stdout.write(String(statsNodes));
+NODE
+}
+
+OLD_NODES=""
+if [ "$REQUIRE_BASELINE" -eq 1 ]; then
+  if [ ! -f "$BASELINE_HTML" ] || [ ! -r "$BASELINE_HTML" ]; then
+    refuse "baseline '$BASELINE_HTML' is missing or unreadable (refusing to skip Guard 2)."
+  fi
+  if ! OLD_NODES="$(extract_baseline_node_count "$BASELINE_HTML" 2>&1)"; then
+    refuse "unusable baseline '$BASELINE_HTML': $OLD_NODES"
+  fi
+  if ! [[ "$OLD_NODES" =~ ^[1-9][0-9]*$ ]]; then
+    refuse "unusable baseline '$BASELINE_HTML': invalid parsed node count '$OLD_NODES'"
+  fi
+
+  set +e
+  node -e "const n=Number(process.argv[1]), o=Number(process.argv[2]), r=Number(process.argv[3]); if (!Number.isFinite(n) || !Number.isFinite(o) || !Number.isFinite(r) || r < 0) process.exit(2); process.exit(n < o * r ? 10 : 0);" "$NODE_COUNT" "$OLD_NODES" "$COLLAPSE_RATIO"
+  collapse_rc=$?
+  set -e
+  if [ "$collapse_rc" -eq 10 ]; then
+    pct=$(node -e "console.log((100*(1-Number(process.argv[1])/Number(process.argv[2]))).toFixed(1))" "$NODE_COUNT" "$OLD_NODES")
     refuse "scan collapsed: $OLD_NODES nodes -> $NODE_COUNT (-${pct}%), past the
   ${COLLAPSE_RATIO} floor. The existing artefact is intact and was NOT replaced.
   If this shrink is real, re-run with INTERCHART_COLLAPSE_RATIO=0 to accept it."
+  elif [ "$collapse_rc" -ne 0 ]; then
+    refuse "invalid INTERCHART_COLLAPSE_RATIO='$COLLAPSE_RATIO' (expected a non-negative number)"
   fi
 fi
+
+apply_dest_mode() {
+  local src="$1"
+  local dest="$2"
+  if [ -e "$dest" ]; then
+    if ! chmod --reference="$dest" "$src" 2>/dev/null; then
+      node -e "const fs=require('fs'); fs.chmodSync(process.argv[1], fs.statSync(process.argv[2]).mode & 0o7777);" "$src" "$dest"
+    fi
+  else
+    local mask mode
+    mask="$(umask)"
+    mode="$(printf '%04o' $(( 8#0644 & ~8#${mask} )))"
+    chmod "$mode" "$src"
+  fi
+}
 
 # Render template into a staging file first so that cache and output writes only
 # happen after all guards AND template substitution have succeeded.
@@ -166,6 +685,7 @@ if [ "${INTERCHART_SKIP_CACHE:-0}" != "1" ]; then
   if [ "$NEW_CANONICAL" != "$OLD_CANONICAL" ]; then
     TMP_CACHE="$(mktemp "$(dirname "$SCAN_CACHE")/.scan.json.XXXXXX")"
     printf '%s\n' "$DATA" > "$TMP_CACHE"
+    apply_dest_mode "$TMP_CACHE" "$SCAN_CACHE"
     mv -f "$TMP_CACHE" "$SCAN_CACHE"
     TMP_CACHE=""
   fi
@@ -189,6 +709,7 @@ fi
 
 TMP_DST="$(mktemp "$(dirname "$OUTPUT")/.ecosystem.html.XXXXXX")"
 cp -f "$TMP_OUT" "$TMP_DST"
+apply_dest_mode "$TMP_DST" "$OUTPUT"
 mv -f "$TMP_DST" "$OUTPUT"
 TMP_DST=""
 echo "Generated: $OUTPUT ($NODE_COUNT nodes, $EDGE_COUNT edges)"

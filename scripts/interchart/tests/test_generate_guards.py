@@ -15,6 +15,7 @@ import json
 import os
 import shlex
 import shutil
+import stat
 import subprocess
 from pathlib import Path
 
@@ -361,7 +362,7 @@ def _git(repo, *args, env=None):
 
 
 def _init_gsvdotcom_fixture(tmp_path, published_html_bytes, origin_url):
-    """Create an isolated bare upstream + local checkout with published embed HTML."""
+    """Create an isolated bare upstream + local checkout with optional published embed HTML."""
     bare = tmp_path / "gsvdotcom-upstream.git"
     subprocess.run(
         ["git", "init", "--bare", "--quiet", "--initial-branch=main", str(bare)],
@@ -377,10 +378,14 @@ def _init_gsvdotcom_fixture(tmp_path, published_html_bytes, origin_url):
         capture_output=True,
         env=_clean_git_env(),
     )
-    target = seed / "public" / "interchart" / "embed" / "index.html"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(published_html_bytes)
-    _git(seed, "add", "public/interchart/embed/index.html")
+    if published_html_bytes is not None:
+        target = seed / "public" / "interchart" / "embed" / "index.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(published_html_bytes)
+        _git(seed, "add", "public/interchart/embed/index.html")
+    else:
+        (seed / "README.md").write_text("seed repo without published interchart\n", encoding="utf-8")
+        _git(seed, "add", "README.md")
     _git(seed, "commit", "-qm", "seed published interchart")
     _git(seed, "remote", "add", "origin", str(bare))
     _git(seed, "push", "--quiet", "origin", "HEAD:refs/heads/main")
@@ -473,6 +478,9 @@ def test_guard0_refuses_existing_empty_clavain_dir_and_preserves_artifacts(inter
         ('{"name": "clavain"}', "missing required metadata"),
         ('{"version": "1.0.0"}', "missing required metadata"),
         ('{"name": "not-clavain", "version": "1.0.0"}', "missing required metadata"),
+        ('{"name": "Clavain", "version": "1.0.0"}', "missing required metadata"),
+        ('{"name": " clavain ", "version": "1.0.0"}', "missing required metadata"),
+        ('{"name": "CLAVAIN", "version": "1.0.0"}', "missing required metadata"),
         ('{"name": 123, "version": "1.0.0"}', "missing required metadata"),
         ("[]", "missing required metadata"),
     ],
@@ -618,7 +626,7 @@ def test_regenerate_and_deploy_enforces_guard2_against_published_baseline(interc
     leave both the published diagram and data/scan.json byte-identical, make zero
     commits/pushes, and cleanly tear down the detached worktree.
     """
-    canonical_url = "https://github.com/mistakeknot/gsvdotcom.git"
+    canonical_url = "https://github.com/gensysven/gsvdotcom.git"
     root = _make_populated_root(tmp_path, plugin_count=16)
     published_bytes = (repo_root / "docs" / "diagrams" / "ecosystem.html").read_bytes()
     bare, checkout = _init_gsvdotcom_fixture(tmp_path, published_bytes, canonical_url)
@@ -657,7 +665,7 @@ def test_regenerate_and_deploy_guard0_failure_leaves_published_and_cache_untouch
     interchart_dir, repo_root, tmp_path
 ):
     """Deploy wrapper exits 4 on missing/empty os/Clavain and leaves artifacts untouched."""
-    canonical_url = "https://github.com/mistakeknot/gsvdotcom.git"
+    canonical_url = "https://github.com/gensysven/gsvdotcom.git"
     root = _make_populated_root(tmp_path, plugin_count=16)
     shutil.rmtree(root / "os" / "Clavain")
     (root / "os" / "Clavain").mkdir(parents=True)
@@ -687,9 +695,17 @@ def test_regenerate_and_deploy_guard0_failure_leaves_published_and_cache_untouch
     assert len(worktrees) == 1
 
 
-def test_regenerate_and_deploy_noop_and_legitimate_update_with_clean_worktree(interchart_dir, tmp_path):
+@pytest.mark.parametrize(
+    "canonical_url",
+    [
+        "https://github.com/gensysven/gsvdotcom.git",
+        "https://github.com/gensysven/generalsystemsventures.git",
+    ],
+)
+def test_regenerate_and_deploy_noop_and_legitimate_update_with_clean_worktree(
+    interchart_dir, tmp_path, canonical_url
+):
     """Valid deploy is idempotent when unchanged and publishes cleanly on non-collapsed growth."""
-    canonical_url = "https://github.com/mistakeknot/gsvdotcom.git"
     root = _make_populated_root(tmp_path, plugin_count=16)
     seed_html = tmp_path / "seed.html"
     scan_cache = tmp_path / "scan.json"
@@ -745,21 +761,30 @@ def test_regenerate_and_deploy_noop_and_legitimate_update_with_clean_worktree(in
         "/tmp/fake-gsvdotcom",
         "file:///tmp/fake-gsvdotcom.git",
         "https://evil.example/gsvdotcom.git",
-        "https://evil.example/mistakeknot/gsvdotcom.git",
+        "https://evil.example/gensysven/gsvdotcom.git",
         "https://github.com/otherorg/gsvdotcom.git",
         "https://github.com/otherorg/gsvdotcom",
-        "https://github.com/mistakeknot/fake-gsvdotcom.git",
-        "https://github.com/mistakeknot/gsvdotcom-fork.git",
-        "https://github.com/mistakeknot/gsvdotcom.git.evil.example",
-        "https://github.com/mistakeknot/gsvdotcom/extra",
-        "http://github.com/mistakeknot/gsvdotcom.git",
-        "git@evil.example:mistakeknot/gsvdotcom.git",
+        "https://github.com/mistakeknot/gsvdotcom",
+        "https://github.com/mistakeknot/gsvdotcom.git",
+        "git@github.com:mistakeknot/gsvdotcom",
+        "git@github.com:mistakeknot/gsvdotcom.git",
+        "ssh://git@github.com/mistakeknot/gsvdotcom",
+        "ssh://git@github.com/mistakeknot/gsvdotcom.git",
+        "https://github.com/mistakeknot/generalsystemsventures.git",
+        "https://github.com/gensysven/fake-gsvdotcom.git",
+        "https://github.com/gensysven/gsvdotcom-fork.git",
+        "https://github.com/gensysven/generalsystemsventures-fork.git",
+        "https://github.com/gensysven/gsvdotcom.git.evil.example",
+        "https://github.com/gensysven/gsvdotcom/extra",
+        "http://github.com/gensysven/gsvdotcom.git",
+        "http://github.com/gensysven/generalsystemsventures.git",
+        "git@evil.example:gensysven/gsvdotcom.git",
         "git@github.com:otherorg/gsvdotcom.git",
         "ssh://git@github.com/otherorg/gsvdotcom.git",
     ],
 )
 def test_regenerate_and_deploy_rejects_non_canonical_origin_urls(interchart_dir, tmp_path, bad_url):
-    """Finding #4a: substring matches and non-canonical origins must be rejected before fetch/generate."""
+    """R3 Finding #2: archived mistakeknot/gsvdotcom, substrings, and non-canonical origins fail closed."""
     root = _make_populated_root(tmp_path, plugin_count=16)
     gsv = tmp_path / "repo"
     subprocess.run(
@@ -781,8 +806,8 @@ def test_regenerate_and_deploy_rejects_non_canonical_origin_urls(interchart_dir,
     assert not scan_cache.exists(), "destination failure must stop before running generate.sh"
 
 
-def test_regenerate_and_deploy_rejects_spoofed_pushurl_and_wrong_remote_or_branch(interchart_dir, tmp_path):
-    """Finding #4a: spoofed pushurl, multi-pushurl smuggling, wrong remote, and wrong branch fail closed."""
+def test_regenerate_and_deploy_rejects_spoofed_mixed_pushurl_and_wrong_remote_or_branch(interchart_dir, tmp_path):
+    """R3 Finding #2: spoofed/mixed fetch/push URLs, multi-URL smuggling, wrong remote, and wrong branch fail closed."""
     root = _make_populated_root(tmp_path, plugin_count=16)
     gsv = tmp_path / "repo"
     subprocess.run(
@@ -791,7 +816,7 @@ def test_regenerate_and_deploy_rejects_spoofed_pushurl_and_wrong_remote_or_branc
         capture_output=True,
         env=_clean_git_env(),
     )
-    _git(gsv, "remote", "add", "origin", "https://github.com/mistakeknot/gsvdotcom.git")
+    _git(gsv, "remote", "add", "origin", "https://github.com/gensysven/gsvdotcom.git")
 
     # 1. Spoofed pushurl
     _git(gsv, "remote", "set-url", "--push", "origin", "/tmp/fake-gsvdotcom")
@@ -799,17 +824,58 @@ def test_regenerate_and_deploy_rejects_spoofed_pushurl_and_wrong_remote_or_branc
     assert res_push.returncode == 1
     assert "unapproved gsvdotcom origin push URL" in res_push.stderr
 
-    # 2. Multi-pushurl smuggling (canonical first, rogue second)
+    # 2. Archived owner in pushurl (mixed-owner push URL)
     _git(gsv, "remote", "set-url", "--push", "origin", "https://github.com/mistakeknot/gsvdotcom.git")
+    res_archived_push = _run(interchart_dir / "regenerate-and-deploy.sh", root, gsv, env=_clean_git_env())
+    assert res_archived_push.returncode == 1
+    assert "unapproved gsvdotcom origin push URL" in res_archived_push.stderr
+
+    # 3. Mixed canonical repos: gsvdotcom fetch + generalsystemsventures push (and reverse)
+    _git(gsv, "remote", "set-url", "--push", "origin", "https://github.com/gensysven/generalsystemsventures.git")
+    res_mixed_push = _run(interchart_dir / "regenerate-and-deploy.sh", root, gsv, env=_clean_git_env())
+    assert res_mixed_push.returncode == 1
+    assert "mixed gsvdotcom origin fetch/push URLs" in res_mixed_push.stderr
+
+    _git(gsv, "remote", "set-url", "origin", "https://github.com/gensysven/generalsystemsventures.git")
+    _git(gsv, "remote", "set-url", "--push", "origin", "https://github.com/gensysven/gsvdotcom.git")
+    res_mixed_push_rev = _run(interchart_dir / "regenerate-and-deploy.sh", root, gsv, env=_clean_git_env())
+    assert res_mixed_push_rev.returncode == 1
+    assert "mixed gsvdotcom origin fetch/push URLs" in res_mixed_push_rev.stderr
+    _git(gsv, "remote", "set-url", "origin", "https://github.com/gensysven/gsvdotcom.git")
+
+    # 4. Multi-pushurl smuggling (canonical first, rogue or different canonical second)
+    _git(gsv, "remote", "set-url", "--push", "origin", "https://github.com/gensysven/gsvdotcom.git")
     _git(gsv, "remote", "set-url", "--add", "--push", "origin", "https://evil.example/gsvdotcom.git")
     res_multi = _run(interchart_dir / "regenerate-and-deploy.sh", root, gsv, env=_clean_git_env())
     assert res_multi.returncode == 1
     assert "unapproved gsvdotcom origin push URL" in res_multi.stderr
 
-    # Restore clean single pushurl
+    _git(gsv, "config", "--unset-all", "remote.origin.pushurl")
+    _git(gsv, "remote", "set-url", "--push", "origin", "https://github.com/gensysven/gsvdotcom.git")
+    _git(gsv, "remote", "set-url", "--add", "--push", "origin", "https://github.com/gensysven/generalsystemsventures.git")
+    res_multi_mixed = _run(interchart_dir / "regenerate-and-deploy.sh", root, gsv, env=_clean_git_env())
+    assert res_multi_mixed.returncode == 1
+    assert "mixed gsvdotcom origin fetch/push URLs" in res_multi_mixed.stderr
+
+    # 5. Mixed fetch URLs (gensysven/gsvdotcom + gensysven/generalsystemsventures)
+    _git(gsv, "config", "--unset-all", "remote.origin.pushurl")
+    _git(gsv, "remote", "set-url", "--add", "origin", "https://github.com/gensysven/generalsystemsventures.git")
+    res_mixed_fetch = _run(interchart_dir / "regenerate-and-deploy.sh", root, gsv, env=_clean_git_env())
+    assert res_mixed_fetch.returncode == 1
+    assert "mixed gsvdotcom origin fetch URLs" in res_mixed_fetch.stderr
+
+    # Restore clean single fetch URL and matching protocol-variant push URL (same repo -> valid!)
+    _git(gsv, "config", "--unset-all", "remote.origin.url")
+    _git(gsv, "remote", "set-url", "--add", "origin", "https://github.com/gensysven/gsvdotcom.git")
+    _git(gsv, "remote", "set-url", "--push", "origin", "git@github.com:gensysven/gsvdotcom.git")
+    res_same_identity = _run(
+        interchart_dir / "regenerate-and-deploy.sh", "--validate-destination", root, gsv, env=_clean_git_env()
+    )
+    assert res_same_identity.returncode == 0, res_same_identity.stderr
+
     _git(gsv, "config", "--unset-all", "remote.origin.pushurl")
 
-    # 3. Wrong remote
+    # 6. Wrong remote
     env_bad_remote = _clean_git_env()
     env_bad_remote["INTERCHART_DEPLOY_REMOTE"] = "upstream"
     res_remote = _run(
@@ -818,7 +884,7 @@ def test_regenerate_and_deploy_rejects_spoofed_pushurl_and_wrong_remote_or_branc
     assert res_remote.returncode == 1
     assert "unapproved remote" in res_remote.stderr
 
-    # 4. Wrong branch
+    # 7. Wrong branch
     env_bad_branch = _clean_git_env()
     env_bad_branch["INTERCHART_DEPLOY_BRANCH"] = "gh-pages"
     res_branch = _run(
@@ -831,22 +897,22 @@ def test_regenerate_and_deploy_rejects_spoofed_pushurl_and_wrong_remote_or_branc
 @pytest.mark.parametrize(
     "good_url",
     [
-        "https://github.com/mistakeknot/gsvdotcom",
-        "https://github.com/mistakeknot/gsvdotcom.git",
-        "git@github.com:mistakeknot/gsvdotcom",
-        "git@github.com:mistakeknot/gsvdotcom.git",
-        "ssh://git@github.com/mistakeknot/gsvdotcom",
-        "ssh://git@github.com/mistakeknot/gsvdotcom.git",
         "https://github.com/gensysven/gsvdotcom",
         "https://github.com/gensysven/gsvdotcom.git",
         "git@github.com:gensysven/gsvdotcom",
         "git@github.com:gensysven/gsvdotcom.git",
         "ssh://git@github.com/gensysven/gsvdotcom",
         "ssh://git@github.com/gensysven/gsvdotcom.git",
+        "https://github.com/gensysven/generalsystemsventures",
+        "https://github.com/gensysven/generalsystemsventures.git",
+        "git@github.com:gensysven/generalsystemsventures",
+        "git@github.com:gensysven/generalsystemsventures.git",
+        "ssh://git@github.com/gensysven/generalsystemsventures",
+        "ssh://git@github.com/gensysven/generalsystemsventures.git",
     ],
 )
 def test_regenerate_and_deploy_accepts_canonical_gsvdotcom_urls(interchart_dir, tmp_path, good_url):
-    """Finding #4b: exact canonical HTTPS and SSH gsvdotcom GitHub URLs pass validation."""
+    """R3 Finding #2: exact canonical gensysven/gsvdotcom & gensysven/generalsystemsventures URLs pass."""
     root = _make_populated_root(tmp_path, plugin_count=16)
     gsv = tmp_path / "repo"
     subprocess.run(
@@ -866,3 +932,267 @@ def test_regenerate_and_deploy_accepts_canonical_gsvdotcom_urls(interchart_dir, 
     )
     assert result.returncode == 0, f"expected acceptance for {good_url!r}, got stderr={result.stderr!r}"
     assert "destination validated" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "case_name,baseline_html",
+    [
+        pytest.param(
+            "malformed-unclosed-script",
+            '<html><body><script>const data = {"stats":{"nodes":244};</body></html>',
+            id="malformed-unclosed-script",
+        ),
+        pytest.param(
+            "malformed-invalid-json",
+            "<html><body><script>const data = {stats: {nodes: 244}};</script></body></html>",
+            id="malformed-invalid-json",
+        ),
+        pytest.param(
+            "count-free-html",
+            "<html><body><h1>Interchart</h1><script>console.log('ready');</script></body></html>",
+            id="count-free-html",
+        ),
+        pytest.param("empty-file", "", id="empty-file"),
+        pytest.param(
+            "zero-count-payload",
+            '<html><body><script>const data = {"stats":{"nodes":0},"nodes":[]};</script></body></html>',
+            id="zero-count-payload",
+        ),
+        pytest.param(
+            "zero-count-no-nodes-array",
+            '<html><body><script>const data = {"stats":{"nodes":0}};</script></body></html>',
+            id="zero-count-no-nodes-array",
+        ),
+        pytest.param(
+            "mismatched-node-array",
+            '<html><body><script>const data = {"stats":{"nodes":244},"nodes":[{"id":"only-one"}]};</script></body></html>',
+            id="mismatched-node-array",
+        ),
+        pytest.param(
+            "ambiguous-duplicate-payload",
+            '<html><body><script>const data = {"stats":{"nodes":1},"nodes":[{"id":"a"}]};</script>'
+            '<script>const data = {"stats":{"nodes":244},"nodes":'
+            + json.dumps([{"id": f"n{i}"} for i in range(244)])
+            + "};</script></body></html>",
+            id="ambiguous-duplicate-payload",
+        ),
+    ],
+)
+def test_guard2_fails_closed_on_unusable_existing_baseline(interchart_dir, tmp_path, case_name, baseline_html):
+    """R3 Finding #1: malformed, count-free, zero-count, mismatched, or ambiguous baselines exit 3."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    out = tmp_path / f"{case_name}.html"
+    out.write_text(baseline_html, encoding="utf-8")
+    before_html = out.read_bytes()
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
+
+    env = {**os.environ, "INTERCHART_SCAN_CACHE": str(scan_cache)}
+    result = _run(interchart_dir / "generate.sh", root, out, env=env)
+
+    assert result.returncode == 3, f"{case_name}: expected exit 3, got {result.returncode}, stderr={result.stderr!r}"
+    assert "REFUSING TO WRITE" in result.stderr
+    assert out.read_bytes() == before_html, f"{case_name}: existing output HTML must be preserved byte-identically"
+    assert scan_cache.read_bytes() == before_cache, f"{case_name}: scan cache must be preserved byte-identically"
+
+
+def test_guard2_fails_closed_on_missing_explicit_baseline_env(interchart_dir, repo_root, tmp_path):
+    """R3 Finding #1: missing INTERCHART_BASELINE_HTML fails closed (exit 3) and preserves files."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    missing_baseline = tmp_path / "does-not-exist.html"
+
+    # (a) When output already exists -> preserved byte-identically
+    out_existing = tmp_path / "existing.html"
+    out_existing.write_bytes((repo_root / "docs" / "diagrams" / "ecosystem.html").read_bytes())
+    before_html = out_existing.read_bytes()
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
+
+    env = {
+        **os.environ,
+        "INTERCHART_SCAN_CACHE": str(scan_cache),
+        "INTERCHART_BASELINE_HTML": str(missing_baseline),
+    }
+    res_existing = _run(interchart_dir / "generate.sh", root, out_existing, env=env)
+    assert res_existing.returncode == 3, res_existing.stderr
+    assert "missing or unreadable" in res_existing.stderr
+    assert out_existing.read_bytes() == before_html
+    assert scan_cache.read_bytes() == before_cache
+
+    # (b) Even when output does not exist -> explicit missing baseline still fails closed (exit 3)
+    out_absent = tmp_path / "absent.html"
+    res_absent = _run(interchart_dir / "generate.sh", root, out_absent, env=env)
+    assert res_absent.returncode == 3, res_absent.stderr
+    assert not out_absent.exists()
+    assert scan_cache.read_bytes() == before_cache
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        pytest.param('<!-- "nodes":1 -->\n', id="html-comment-nodes-1"),
+        pytest.param(
+            '<!-- <script>const data = {"stats":{"nodes":1},"nodes":[{"id":"x"}]};</script> -->\n',
+            id="html-comment-fake-script",
+        ),
+    ],
+)
+def test_guard2_ignores_prepended_html_comment_spoofing(interchart_dir, repo_root, tmp_path, prefix):
+    """R3 Finding #1: HTML comments before the real 244-node payload cannot bypass Guard 2."""
+    root = _make_populated_root(tmp_path, plugin_count=16)  # ~40 nodes -> -83.6% vs 244
+    genuine = (repo_root / "docs" / "diagrams" / "ecosystem.html").read_text(encoding="utf-8")
+    out = tmp_path / "comment-spoofed.html"
+    out.write_text(prefix + genuine, encoding="utf-8")
+    before_html = out.read_bytes()
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
+
+    env = {**os.environ, "INTERCHART_SCAN_CACHE": str(scan_cache)}
+    result = _run(interchart_dir / "generate.sh", root, out, env=env)
+
+    assert result.returncode == 3, result.stderr
+    assert "scan collapsed: 244 nodes" in result.stderr
+    assert out.read_bytes() == before_html
+    assert scan_cache.read_bytes() == before_cache
+
+
+@pytest.mark.parametrize(
+    "case_name,published_bytes_kind",
+    [
+        ("missing-published", "missing"),
+        ("count-free-published", "count_free"),
+        ("zero-count-published", "zero_count"),
+        ("comment-spoofed-244-published", "comment_spoofed"),
+    ],
+)
+def test_regenerate_and_deploy_fails_closed_on_missing_or_unusable_or_spoofed_baseline(
+    interchart_dir, repo_root, tmp_path, case_name, published_bytes_kind
+):
+    """R3 Finding #1: deploy wrapper exits 3 on missing, count-free, zero-count, or comment-spoofed baselines."""
+    canonical_url = "https://github.com/gensysven/gsvdotcom.git"
+    root = _make_populated_root(tmp_path, plugin_count=16)
+
+    if published_bytes_kind == "missing":
+        published_bytes = None
+    elif published_bytes_kind == "count_free":
+        published_bytes = b"<html><body><p>placeholder without embedded data</p></body></html>\n"
+    elif published_bytes_kind == "zero_count":
+        published_bytes = b'<html><body><script>const data = {"stats":{"nodes":0},"nodes":[]};</script></body></html>\n'
+    elif published_bytes_kind == "comment_spoofed":
+        genuine = (repo_root / "docs" / "diagrams" / "ecosystem.html").read_bytes()
+        published_bytes = b'<!-- "nodes":1 -->\n' + genuine
+    else:
+        raise AssertionError(published_bytes_kind)
+
+    bare, checkout = _init_gsvdotcom_fixture(tmp_path, published_bytes, canonical_url)
+    before_bare_sha = _git(bare, "rev-parse", "refs/heads/main").stdout.strip()
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
+
+    harness_bin = _make_git_fetch_push_harness(tmp_path, canonical_url, bare)
+    env = _clean_git_env(extra_path=harness_bin)
+    env["INTERCHART_SCAN_CACHE"] = str(scan_cache)
+    env["TMPDIR"] = str(tmp_path)
+
+    result = _run(interchart_dir / "regenerate-and-deploy.sh", root, checkout, env=env)
+
+    assert result.returncode == 3, f"{case_name}: expected exit 3, got {result.returncode}, stderr={result.stderr!r}"
+    assert "REFUSING TO WRITE" in result.stderr
+    if published_bytes_kind == "comment_spoofed":
+        assert "scan collapsed: 244 nodes" in result.stderr
+    assert _git(bare, "rev-parse", "refs/heads/main").stdout.strip() == before_bare_sha
+    if published_bytes is not None:
+        assert (
+            _git(bare, "show", "refs/heads/main:public/interchart/embed/index.html").stdout.encode("utf-8")
+            == published_bytes
+        )
+        assert (checkout / "public" / "interchart" / "embed" / "index.html").read_bytes() == published_bytes
+    assert scan_cache.read_bytes() == before_cache
+
+    worktrees = [
+        line for line in _git(checkout, "worktree", "list", "--porcelain").stdout.splitlines()
+        if line.startswith("worktree ")
+    ]
+    assert len(worktrees) == 1, f"{case_name}: detached worktree leaked: {worktrees}"
+
+
+def test_first_time_bootstrap_succeeds_only_when_baseline_unset_and_output_absent(interchart_dir, tmp_path):
+    """R3 Finding #1: legitimate first-time bootstrap (no baseline env + nonexistent output) succeeds."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    out = tmp_path / "brand-new.html"
+    scan_cache = tmp_path / "brand-new-scan.json"
+    env = {k: v for k, v in os.environ.items() if k != "INTERCHART_BASELINE_HTML"}
+    env["INTERCHART_SCAN_CACHE"] = str(scan_cache)
+
+    result = _run(interchart_dir / "generate.sh", root, out, env=env)
+    assert result.returncode == 0, result.stderr
+    assert "Generated:" in result.stdout
+    assert out.exists() and scan_cache.exists()
+
+
+def test_canonical_clavain_hub_emits_structural_edges(interchart_dir, tmp_path):
+    """R3 Finding #3: exact canonical 'clavain' hub emits part-of and depends-on structural edges."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    proc = subprocess.run(
+        ["node", str(interchart_dir / "scan.js"), str(root)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "missing-input:" not in proc.stderr
+    scanned = json.loads(proc.stdout)
+    edge_tuples = {(e["source"], e["target"], e["type"]) for e in scanned["edges"]}
+    assert ("clavain", "sylveste", "part-of") in edge_tuples
+    assert ("clavain", "intercore", "depends-on") in edge_tuples
+    assert ("interdemo0", "clavain", "companion-of") in edge_tuples
+
+
+def test_atomic_replacement_preserves_file_modes_and_creates_0644_new_files(interchart_dir, tmp_path):
+    """R3 Finding #4: new files get 0644 (not 0600); existing 0644 and 0640 modes are preserved on update."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    out = tmp_path / "ecosystem.html"
+    scan_cache = tmp_path / "scan.json"
+    env = {**os.environ, "INTERCHART_SCAN_CACHE": str(scan_cache)}
+
+    # 1. Brand-new files must be created 0644 (not mktemp's 0600).
+    res_new = _run(interchart_dir / "generate.sh", root, out, env=env)
+    assert res_new.returncode == 0, res_new.stderr
+    assert stat.S_IMODE(out.stat().st_mode) == 0o644
+    assert stat.S_IMODE(scan_cache.stat().st_mode) == 0o644
+
+    # 2. Updating existing 0644 files preserves 0644 on both output HTML and scan.json.
+    p1 = root / "interverse" / "interdemo16"
+    (p1 / ".claude-plugin").mkdir(parents=True)
+    (p1 / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "interdemo16", "version": "0.1.0", "description": "Added plugin 16"}),
+        encoding="utf-8",
+    )
+    res_644 = _run(interchart_dir / "generate.sh", root, out, env=env)
+    assert res_644.returncode == 0, res_644.stderr
+    assert "Generated:" in res_644.stdout
+    assert stat.S_IMODE(out.stat().st_mode) == 0o644
+    assert stat.S_IMODE(scan_cache.stat().st_mode) == 0o644
+
+    # 3. Updating existing custom 0640 files preserves 0640 on both output HTML and scan.json.
+    out.chmod(0o640)
+    scan_cache.chmod(0o640)
+    p2 = root / "interverse" / "interdemo17"
+    (p2 / ".claude-plugin").mkdir(parents=True)
+    (p2 / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "interdemo17", "version": "0.1.0", "description": "Added plugin 17"}),
+        encoding="utf-8",
+    )
+    res_640 = _run(interchart_dir / "generate.sh", root, out, env=env)
+    assert res_640.returncode == 0, res_640.stderr
+    assert "Generated:" in res_640.stdout
+    assert stat.S_IMODE(out.stat().st_mode) == 0o640
+    assert stat.S_IMODE(scan_cache.stat().st_mode) == 0o640

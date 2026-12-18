@@ -270,7 +270,7 @@ function scanPluginDir(pluginDir, pluginName, isHub = false) {
   const validBase = isPlainObject(manifest) && isNonEmptyString(manifest.name);
   const validHub =
     !isHub ||
-    (validBase && isNonEmptyString(manifest.version) && manifest.name.trim().toLowerCase() === 'clavain');
+    (validBase && isNonEmptyString(manifest.version) && manifest.name === 'clavain');
   if (!validBase || !validHub) {
     if (isHub) {
       process.stderr.write(`missing-input: hub manifest missing required metadata (name=clavain, version) at ${manifestPath} — hub and every skill it contributes omitted\n`);
