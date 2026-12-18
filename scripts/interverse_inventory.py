@@ -89,6 +89,31 @@ PROFILE_NAME_OVERRIDES = {
     "interlens": "mcp",
     "tuivision": "mcp",
 }
+# Explicit Wave 1 retirement exclusion list (mk-f313 / topology-71-to-15.json).
+# All 17 active Wave 1 deprecation-slate plugins stay classified as deprecated
+# even when plugin directories remain on disk. Strictly excludes `interject`
+# (held active under mk-f313.20).
+WAVE1_RETIRED_PLUGINS: frozenset[str] = frozenset(
+    {
+        "interboxd",
+        "intercache",
+        "interchart",
+        "interdeploy",
+        "interfer",
+        "interfluence",
+        "interform",
+        "interkasten",
+        "intername",
+        "interop",
+        "interscout",
+        "interseed",
+        "intersense",
+        "intership",
+        "interslack",
+        "intertrack",
+        "intertree",
+    }
+)
 
 
 def relpath(path: Path, root: Path) -> str:
@@ -480,6 +505,8 @@ def infer_primary_profile(
     rig_entry: dict[str, Any] | None,
     plugin_root: Path,
 ) -> str:
+    if name in WAVE1_RETIRED_PLUGINS or plugin_root.name in WAVE1_RETIRED_PLUGINS:
+        return "deprecated"
     blob = text_blob(name, manifest, rig_entry)
     if (plugin_root / "ARCHIVED.md").exists() or any(term in blob for term in ("deprecated", "archived", "retired")):
         return "deprecated"
@@ -513,21 +540,20 @@ def plugin_profile(
     plugin_root: Path,
 ) -> dict[str, Any]:
     primary = infer_primary_profile(name, manifest, surface_types, rig_entry, plugin_root)
+    if primary in {"internal", "deprecated"}:
+        return {
+            "primary": primary,
+            "visibility": primary,
+            "packs": [],
+        }
+
     packs = set(rig_entry.get("profiles", [])) if rig_entry else set()
-    if primary not in {"internal", "deprecated"}:
-        packs.add(primary)
-    if name in DEFAULT_PROFILE_PLUGINS and primary not in {"internal", "deprecated"}:
+    packs.add(primary)
+    if name in DEFAULT_PROFILE_PLUGINS:
         packs.add("default")
     packs.discard("all")
 
-    if primary == "deprecated":
-        visibility = "deprecated"
-    elif primary == "internal":
-        visibility = "internal"
-    elif "default" in packs:
-        visibility = "default"
-    else:
-        visibility = "optional"
+    visibility = "default" if "default" in packs else "optional"
 
     pack_order = ["core", "default", "review", "docs", "research", "ops", "observability", "plugin-dev", "design", "mcp", "incubating"]
     return {
@@ -857,10 +883,15 @@ def profile_summary(plugins: list[dict[str, Any]]) -> dict[str, Any]:
     for plugin in plugins:
         profile = plugin.get("profile", {})
         name = plugin["name"]
+        if (
+            name in WAVE1_RETIRED_PLUGINS
+            or profile.get("primary") in {"internal", "deprecated"}
+            or profile.get("visibility") in {"internal", "deprecated"}
+        ):
+            continue
         for pack in profile.get("packs", []):
             packs.setdefault(pack, []).append(name)
-        if profile.get("visibility") not in {"internal", "deprecated"}:
-            packs["all"].append(name)
+        packs["all"].append(name)
 
     return {
         "taxonomy": {name: PROFILE_TAXONOMY[name] for name in PROFILE_TAXONOMY},

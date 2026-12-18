@@ -11,6 +11,9 @@ OUTPUT="${2:-$SYLVESTE_ROOT/docs/diagrams/ecosystem.html}"
 refuse() {
   echo "interchart: REFUSING TO WRITE — $1" >&2
   echo "  output left untouched: $OUTPUT" >&2
+  if [ -n "${BASELINE_HTML:-}" ] && [ "$BASELINE_HTML" != "$OUTPUT" ]; then
+    echo "  baseline left untouched: $BASELINE_HTML" >&2
+  fi
   exit 3
 }
 
@@ -38,7 +41,9 @@ fi
 # act on rather than a line that scrolls past.
 SCAN_WARN="$(mktemp)"
 TMP_OUT=""
-trap 'rm -f "${SCAN_WARN:-}" "${TMP_OUT:-}"' EXIT
+TMP_CACHE=""
+TMP_DST=""
+trap 'rm -f "${SCAN_WARN:-}" "${TMP_OUT:-}" "${TMP_CACHE:-}" "${TMP_DST:-}"' EXIT
 DATA=$(node "$SCRIPT_DIR/scan.js" "$SYLVESTE_ROOT" 2>"$SCAN_WARN")
 
 # --- Guard 0: refuse a scan whose inputs were missing ------------------------
@@ -110,9 +115,15 @@ if [ "$NODE_COUNT" -lt "$MIN_NODES" ]; then
   Override with INTERCHART_MIN_NODES=<n> only if the shrink is real."
 fi
 
+BASELINE_HTML="${INTERCHART_BASELINE_HTML:-$OUTPUT}"
 OLD_NODES=""
-if [ -f "$OUTPUT" ]; then
-  OLD_NODES=$(grep -o '"nodes": *[0-9]*' "$OUTPUT" | head -1 | grep -o '[0-9]*' || true)
+if [ -f "$BASELINE_HTML" ]; then
+  OLD_NODES=$(node -e "
+    const fs = require('fs');
+    const text = fs.readFileSync(process.argv[1], 'utf8');
+    const m = text.match(/\"nodes\"\s*:\s*(\d+)/);
+    if (m) process.stdout.write(m[1]);
+  " "$BASELINE_HTML")
 fi
 if [ -n "$OLD_NODES" ] && [ "$OLD_NODES" -gt 0 ]; then
   if node -e "process.exit(($NODE_COUNT < $OLD_NODES * $COLLAPSE_RATIO) ? 0 : 1)"; then
@@ -123,30 +134,8 @@ if [ -n "$OLD_NODES" ] && [ "$OLD_NODES" -gt 0 ]; then
   fi
 fi
 
-# Refresh the checked-in scan cache alongside the generated HTML, but ignore
-# timestamp-only churn so ad-hoc runs do not dirty the repo unnecessarily.
-SCAN_CACHE="${INTERCHART_SCAN_CACHE:-$INTERCHART_DIR/data/scan.json}"
-if [ "${INTERCHART_SKIP_CACHE:-0}" != "1" ]; then
-  mkdir -p "$(dirname "$SCAN_CACHE")"
-  NEW_CANONICAL=$(printf '%s\n' "$DATA" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{const j=JSON.parse(d); j.generated='__CANONICALIZED__'; process.stdout.write(JSON.stringify(j));})")
-  OLD_CANONICAL=""
-  if [ -f "$SCAN_CACHE" ]; then
-    OLD_CANONICAL=$(node -e "const fs=require('fs'); const j=JSON.parse(fs.readFileSync(process.argv[1], 'utf8')); j.generated='__CANONICALIZED__'; process.stdout.write(JSON.stringify(j));" "$SCAN_CACHE")
-  fi
-  if [ "$NEW_CANONICAL" != "$OLD_CANONICAL" ]; then
-    printf '%s\n' "$DATA" > "$SCAN_CACHE"
-  fi
-fi
-
-# Read template, replace placeholder, write output.
-#
-# The HTML is written only when its canonicalised content actually differs.
-# Previously this was an unconditional write with a fresh "generated"
-# timestamp, so *every* run dirtied the repo even when nothing had changed —
-# the same churn the scan cache above was already guarded against. The guard
-# existed for the cache and not for the artefact anyone looks at.
-mkdir -p "$(dirname "$OUTPUT")"
-
+# Render template into a staging file first so that cache and output writes only
+# happen after all guards AND template substitution have succeeded.
 TMP_OUT=$(mktemp)
 
 node -e "
@@ -155,10 +144,39 @@ node -e "
   process.stdin.on('data', c => data += c);
   process.stdin.on('end', () => {
     const tmpl = fs.readFileSync(process.argv[1], 'utf8');
+    if (!tmpl.includes('/*DATA_PLACEHOLDER*/')) {
+      process.stderr.write('interchart: template missing /*DATA_PLACEHOLDER*/\n');
+      process.exit(1);
+    }
     const out = tmpl.replace('/*DATA_PLACEHOLDER*/', data.trim());
     fs.writeFileSync(process.argv[2], out);
   });
 " "$TEMPLATES_DIR/ecosystem.html" "$TMP_OUT" <<< "$DATA"
+
+# Refresh the checked-in scan cache atomically only after all guards and render
+# pass, ignoring timestamp-only churn so ad-hoc runs do not dirty the repo.
+SCAN_CACHE="${INTERCHART_SCAN_CACHE:-$INTERCHART_DIR/data/scan.json}"
+if [ "${INTERCHART_SKIP_CACHE:-0}" != "1" ]; then
+  mkdir -p "$(dirname "$SCAN_CACHE")"
+  NEW_CANONICAL=$(printf '%s\n' "$DATA" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{const j=JSON.parse(d); j.generated='__CANONICALIZED__'; process.stdout.write(JSON.stringify(j));})")
+  OLD_CANONICAL=""
+  if [ -f "$SCAN_CACHE" ]; then
+    OLD_CANONICAL=$(node -e "const fs=require('fs'); try { const j=JSON.parse(fs.readFileSync(process.argv[1], 'utf8')); j.generated='__CANONICALIZED__'; process.stdout.write(JSON.stringify(j)); } catch {}" "$SCAN_CACHE")
+  fi
+  if [ "$NEW_CANONICAL" != "$OLD_CANONICAL" ]; then
+    TMP_CACHE="$(mktemp "$(dirname "$SCAN_CACHE")/.scan.json.XXXXXX")"
+    printf '%s\n' "$DATA" > "$TMP_CACHE"
+    mv -f "$TMP_CACHE" "$SCAN_CACHE"
+    TMP_CACHE=""
+  fi
+fi
+
+# Write HTML output only when its canonicalised content actually differs.
+# Previously this was an unconditional write with a fresh "generated"
+# timestamp, so *every* run dirtied the repo even when nothing had changed —
+# the same churn the scan cache above was already guarded against. The guard
+# existed for the cache and not for the artefact anyone looks at.
+mkdir -p "$(dirname "$OUTPUT")"
 
 canonical_hash() {
   node -e "const fs=require('fs'),crypto=require('crypto');let t=fs.readFileSync(process.argv[1],'utf8');t=t.replace(/(\"generated\"\s*:\s*\")[^\"]+(\")/, '\$1__CANONICALIZED__\$2');process.stdout.write(crypto.createHash('sha256').update(t).digest('hex'));" "$1"
@@ -169,5 +187,8 @@ if [ -f "$OUTPUT" ] && [ "$(canonical_hash "$OUTPUT")" = "$(canonical_hash "$TMP
   exit 0
 fi
 
-cp -f "$TMP_OUT" "$OUTPUT"
+TMP_DST="$(mktemp "$(dirname "$OUTPUT")/.ecosystem.html.XXXXXX")"
+cp -f "$TMP_OUT" "$TMP_DST"
+mv -f "$TMP_DST" "$OUTPUT"
+TMP_DST=""
 echo "Generated: $OUTPUT ($NODE_COUNT nodes, $EDGE_COUNT edges)"

@@ -18,6 +18,29 @@ const REPO_NAME_OVERRIDES = {
   autarch: 'Autarch'
 };
 
+// Explicit Wave 1 retirement exclusion list (mk-f313 / topology-71-to-15.json).
+// Excludes all 17 active Wave 1 deprecation-slate plugins even when directories
+// remain on disk. Strictly excludes `interject` (held active under mk-f313.20).
+const WAVE1_RETIRED_PLUGINS = new Set([
+  'interboxd',
+  'intercache',
+  'interchart',
+  'interdeploy',
+  'interfer',
+  'interfluence',
+  'interform',
+  'interkasten',
+  'intername',
+  'interop',
+  'interscout',
+  'interseed',
+  'intersense',
+  'intership',
+  'interslack',
+  'intertrack',
+  'intertree'
+]);
+
 const OVERLAP_DOMAIN_RULES = [
   {
     domain: 'analytics-observability',
@@ -175,12 +198,31 @@ function computeOverlapEdges() {
   }
 }
 
-function readJson(filePath) {
+function readJsonDetailed(filePath) {
+  let raw;
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  } catch {
-    return null;
+    raw = fs.readFileSync(filePath, 'utf8');
+  } catch (err) {
+    return { ok: false, reason: 'unreadable', error: err.message, data: null };
   }
+  try {
+    return { ok: true, reason: null, error: null, data: JSON.parse(raw) };
+  } catch (err) {
+    return { ok: false, reason: 'invalid-json', error: err.message, data: null };
+  }
+}
+
+function readJson(filePath) {
+  const result = readJsonDetailed(filePath);
+  return result.ok ? result.data : null;
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
 }
 
 function readFrontmatter(filePath) {
@@ -204,10 +246,41 @@ function readSkillFrontmatter(skillDir) {
 }
 
 function scanPluginDir(pluginDir, pluginName, isHub = false) {
+  if (!isHub && WAVE1_RETIRED_PLUGINS.has(pluginName)) {
+    return;
+  }
   const manifestPath = path.join(pluginDir, '.claude-plugin', 'plugin.json');
-  const manifest = readJson(manifestPath);
-  if (!manifest) {
-    process.stderr.write(`warn: no manifest at ${manifestPath}\n`);
+  const parsed = readJsonDetailed(manifestPath);
+  if (!parsed.ok) {
+    if (isHub) {
+      const detail = parsed.reason === 'invalid-json'
+        ? `malformed JSON (${parsed.error})`
+        : `missing or unreadable (${parsed.error})`;
+      process.stderr.write(`missing-input: hub manifest ${detail} at ${manifestPath} — hub and every skill it contributes omitted\n`);
+    } else {
+      const detail = parsed.reason === 'invalid-json'
+        ? `malformed manifest (${parsed.error})`
+        : 'no manifest';
+      process.stderr.write(`warn: ${detail} at ${manifestPath}\n`);
+    }
+    return;
+  }
+
+  const manifest = parsed.data;
+  const validBase = isPlainObject(manifest) && isNonEmptyString(manifest.name);
+  const validHub =
+    !isHub ||
+    (validBase && isNonEmptyString(manifest.version) && manifest.name.trim().toLowerCase() === 'clavain');
+  if (!validBase || !validHub) {
+    if (isHub) {
+      process.stderr.write(`missing-input: hub manifest missing required metadata (name=clavain, version) at ${manifestPath} — hub and every skill it contributes omitted\n`);
+    } else {
+      process.stderr.write(`warn: invalid manifest metadata at ${manifestPath}\n`);
+    }
+    return;
+  }
+
+  if (!isHub && WAVE1_RETIRED_PLUGINS.has(manifest.name)) {
     return;
   }
 
@@ -358,8 +431,8 @@ try {
   const pluginEntries = fs.readdirSync(pluginsDir, { withFileTypes: true });
   for (const entry of pluginEntries) {
     if (!entry.isDirectory()) continue;
-    // Skip interchart itself to avoid self-reference
-    if (entry.name === 'interchart') continue;
+    // Skip all 17 Wave 1 retired plugins (including interchart) before scanning
+    if (WAVE1_RETIRED_PLUGINS.has(entry.name)) continue;
     scanPluginDir(path.join(pluginsDir, entry.name), entry.name);
   }
 } catch (e) {

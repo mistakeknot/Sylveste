@@ -767,7 +767,7 @@
       "label": "interject",
       "description": "Ambient discovery and research engine. Continuously scans arXiv, Hacker News, GitHub, and Anthropic docs for new",
       "meta": {
-        "version": "0.1.14",
+        "version": "0.1.15",
         "path": "interverse/interject",
         "repoUrl": "https://github.com/mistakeknot/interject"
       }

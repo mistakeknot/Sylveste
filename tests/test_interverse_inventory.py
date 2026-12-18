@@ -224,19 +224,19 @@ def test_inventory_assigns_profile_taxonomy_and_install_packs(tmp_path: Path) ->
     )
     write_plugin(
         tmp_path,
-        "intercache",
+        "intermcpdemo",
         {
-            "description": "Cross-session semantic cache",
-            "mcpServers": {"intercache": {"type": "stdio", "command": "intercache-mcp"}},
+            "description": "Cross-session semantic MCP service",
+            "mcpServers": {"intermcpdemo": {"type": "stdio", "command": "intermcpdemo-mcp"}},
         },
     )
     rig_path = write_rig(
         tmp_path,
         ("recommended", "interphase@interagency-marketplace"),
         ("recommended", "interflux@interagency-marketplace"),
-        ("optional", "intercache@interagency-marketplace"),
+        ("optional", "intermcpdemo@interagency-marketplace"),
     )
-    marketplace_path = write_marketplace(tmp_path, "interphase", "interflux", "intercache")
+    marketplace_path = write_marketplace(tmp_path, "interphase", "interflux", "intermcpdemo")
 
     ledger = inventory.build_inventory(tmp_path, rig_path=rig_path, marketplace_path=marketplace_path)
 
@@ -251,14 +251,14 @@ def test_inventory_assigns_profile_taxonomy_and_install_packs(tmp_path: Path) ->
         "visibility": "optional",
         "packs": ["review"],
     }
-    assert plugins["intercache"]["profile"] == {
+    assert plugins["intermcpdemo"]["profile"] == {
         "primary": "mcp",
         "visibility": "optional",
         "packs": ["mcp"],
     }
     assert ledger["profiles"]["packs"]["default"] == ["interphase"]
     assert ledger["profiles"]["packs"]["review"] == ["interflux"]
-    assert ledger["profiles"]["packs"]["mcp"] == ["intercache"]
+    assert ledger["profiles"]["packs"]["mcp"] == ["intermcpdemo"]
     assert set(ledger["profiles"]["taxonomy"]) >= {"default", "core", "review", "mcp", "all"}
 
 
@@ -377,4 +377,102 @@ def test_profile_overrides_exclude_wave1_deprecated_plugins_and_keep_interject()
     }
     assert not (wave1_deprecated & set(inventory.PROFILE_NAME_OVERRIDES))
     assert not (wave1_deprecated & set(inventory.DEFAULT_PROFILE_PLUGINS))
+    assert inventory.WAVE1_RETIRED_PLUGINS == wave1_deprecated
+    assert "interject" not in inventory.WAVE1_RETIRED_PLUGINS
     assert inventory.PROFILE_NAME_OVERRIDES["interject"] == "mcp"
+
+
+def test_wave1_retired_plugins_excluded_from_all_packs_when_dirs_exist_and_interject_kept(tmp_path: Path) -> None:
+    """Populated Wave 1 retired plugin dirs cannot return via fallback keywords or stale rig profiles."""
+    retired_manifests: dict[str, dict[str, object]] = {
+        "interboxd": {"description": "Runtime operator sandbox daemon", "keywords": ["runtime", "operator"]},
+        "intercache": {
+            "description": "Cross-session semantic cache",
+            "mcpServers": {"intercache": {"type": "stdio", "command": "intercache-mcp"}},
+        },
+        "interchart": {"description": "Interactive ecosystem diagram plugin publishing tool", "keywords": ["plugin", "publishing"]},
+        "interdeploy": {"description": "Deployment runtime orchestrator", "keywords": ["deploy", "runtime"]},
+        "interfer": {"description": "Local model benchmark and telemetry inference", "keywords": ["benchmark", "telemetry"]},
+        "interfluence": {"description": "Voice style documentation and profile learning", "keywords": ["profile", "documentation"]},
+        "interform": {"description": "Distinctive UI/UX interface design system", "keywords": ["design", "ui", "interface"]},
+        "interkasten": {"description": "Documentation and Notion artifact sync", "keywords": ["documentation", "artifact"]},
+        "intername": {"description": "Creative project naming skill", "keywords": ["skill"]},
+        "interop": {"description": "Operator runtime daemon", "keywords": ["operator", "runtime"]},
+        "interscout": {"description": "Research and status diagnostic monitor", "keywords": ["research", "diagnostic"]},
+        "interseed": {"description": "Plugin scaffolding and skill generator", "keywords": ["plugin", "skill"]},
+        "intersense": {"description": "Domain search and review detector", "keywords": ["search", "review"]},
+        "intership": {"description": "Spinner statusline visuals", "keywords": ["statusline", "visual"]},
+        "interslack": {"description": "Slack messaging for operator workflows", "keywords": ["slack", "operator"]},
+        "intertrack": {"description": "Observability metric and dashboard tracking", "keywords": ["metric", "dashboard"]},
+        "intertree": {"description": "Documentation hierarchy map", "keywords": ["documentation", "map"]},
+    }
+    assert set(retired_manifests) == inventory.WAVE1_RETIRED_PLUGINS
+
+    for name, manifest in retired_manifests.items():
+        write_plugin(tmp_path, name, manifest, skill_names=["core"])
+
+    write_plugin(
+        tmp_path,
+        "interject",
+        {
+            "description": "Ambient discovery and research engine",
+            "mcpServers": {"interject": {"type": "stdio", "command": "interject-mcp"}},
+        },
+        skill_names=["discover"],
+    )
+    write_plugin(
+        tmp_path,
+        "interflux",
+        {"description": "Multi-agent review engine", "skills": ["./skills/flux-drive"]},
+        skill_names=["flux-drive"],
+    )
+
+    # Even if a stale agent-rig.json still mentions retired plugins in profiles,
+    # inventory classification must keep them deprecated and out of all packs.
+    rig_path = tmp_path / "os" / "Clavain" / "agent-rig.json"
+    write_json(
+        rig_path,
+        {
+            "plugins": {
+                "required": [],
+                "recommended": [
+                    {"source": "interflux@interagency-marketplace", "description": "review"},
+                    {"source": "interslack@interagency-marketplace", "description": "slack ops"},
+                ],
+                "optional": [
+                    {"source": "interject@interagency-marketplace", "description": "ambient discovery"},
+                    {"source": "interchart@interagency-marketplace", "description": "ecosystem diagram"},
+                ],
+                "profiles": {
+                    "ops": ["interslack@interagency-marketplace"],
+                    "plugin-dev": ["interchart@interagency-marketplace"],
+                    "mcp": ["interject@interagency-marketplace"],
+                },
+            }
+        },
+    )
+    marketplace_path = write_marketplace(tmp_path, "interflux", "interject")
+
+    ledger = inventory.build_inventory(tmp_path, rig_path=rig_path, marketplace_path=marketplace_path)
+    plugins = {plugin["name"]: plugin for plugin in ledger["plugins"]}
+
+    for name in sorted(retired_manifests):
+        assert plugins[name]["profile"] == {
+            "primary": "deprecated",
+            "visibility": "deprecated",
+            "packs": [],
+        }, f"{name} leaked out of deprecated classification: {plugins[name]['profile']}"
+
+    for pack_name, members in ledger["profiles"]["packs"].items():
+        leaked = sorted(inventory.WAVE1_RETIRED_PLUGINS & set(members))
+        assert not leaked, f"pack '{pack_name}' still contains Wave 1 retired plugins: {leaked}"
+
+    assert plugins["interject"]["profile"] == {
+        "primary": "mcp",
+        "visibility": "optional",
+        "packs": ["mcp"],
+    }
+    assert "interject" in ledger["profiles"]["packs"]["mcp"]
+    assert "interject" in ledger["profiles"]["packs"]["all"]
+    assert "interflux" in ledger["profiles"]["packs"]["review"]
+    assert "interflux" in ledger["profiles"]["packs"]["all"]

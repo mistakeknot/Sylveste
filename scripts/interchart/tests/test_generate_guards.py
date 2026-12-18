@@ -13,12 +13,35 @@ loudly if any guard is removed or weakened.
 
 import json
 import os
+import shlex
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 MONOREPO_MARKERS = ("interverse", "os")
+WAVE1_RETIRED_PLUGINS = frozenset(
+    {
+        "interboxd",
+        "intercache",
+        "interchart",
+        "interdeploy",
+        "interfer",
+        "interfluence",
+        "interform",
+        "interkasten",
+        "intername",
+        "interop",
+        "interscout",
+        "interseed",
+        "intersense",
+        "intership",
+        "interslack",
+        "intertrack",
+        "intertree",
+    }
+)
 
 
 @pytest.fixture
@@ -143,26 +166,31 @@ def test_refuses_a_collapsed_scan_below_the_absolute_floor(interchart_dir, tmp_p
 def test_refuses_a_collapse_against_an_existing_artefact(interchart_dir, repo_root, tmp_path):
     """With the floor disabled, the ratio guard must still refuse and preserve.
 
-    The prior artefact has to survive byte-for-byte — the whole point is that a
-    failed run cannot destroy a good diagram.
+    The prior artefact AND scan cache have to survive byte-for-byte — the whole
+    point is that a failed run cannot destroy a good diagram or corrupt scan.json.
     """
     root = _make_sparse_root(tmp_path)
     good = repo_root / "docs" / "diagrams" / "ecosystem.html"
     out = tmp_path / "existing.html"
     out.write_bytes(good.read_bytes())
-    before = out.read_bytes()
+    before_html = out.read_bytes()
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
 
     env = {
         **os.environ,
         "INTERCHART_MIN_NODES": "1",
         "INTERCHART_ALLOW_MISSING": "1",
-        "INTERCHART_SCAN_CACHE": str(tmp_path / "scan.json"),
+        "INTERCHART_SCAN_CACHE": str(scan_cache),
     }
     result = _run(interchart_dir / "generate.sh", root, out, env=env)
 
     assert result.returncode == 3, result.stderr
     assert "scan collapsed" in result.stderr
-    assert out.read_bytes() == before, "the existing artefact must be untouched"
+    assert out.read_bytes() == before_html, "the existing artefact must be untouched"
+    assert scan_cache.read_bytes() == before_cache, "the scan cache must be untouched on Guard 2 refusal"
 
 
 def test_threshold_derivation_is_recorded_next_to_the_threshold(interchart_dir):
@@ -273,10 +301,12 @@ def test_dry_run_generates_valid_html_and_is_idempotent(interchart_dir, tmp_path
     assert cached["stats"]["byType"]["plugin"] == 16
 
     before_bytes = out.read_bytes()
+    before_cache_bytes = scan_cache.read_bytes()
     second = _run(interchart_dir / "generate.sh", root, out, env=env)
     assert second.returncode == 0, second.stderr
     assert "Unchanged:" in second.stdout
     assert out.read_bytes() == before_bytes
+    assert scan_cache.read_bytes() == before_cache_bytes
 
 
 def test_relocated_scripts_resolve_repo_root_without_plugin_dir_assumption(interchart_dir):
@@ -301,3 +331,538 @@ def test_regenerate_and_deploy_refuses_non_monorepo_root(interchart_dir, tmp_pat
     assert result.returncode == 1, result.stderr
     assert "Sylveste root not found" in result.stderr
     assert not fake_gsv.exists()
+
+
+def _clean_git_env(base_env=None, *, extra_path=None):
+    env = dict(os.environ if base_env is None else base_env)
+    env.update(
+        {
+            "GIT_AUTHOR_NAME": "Interchart Test",
+            "GIT_AUTHOR_EMAIL": "interchart-test@example.invalid",
+            "GIT_COMMITTER_NAME": "Interchart Test",
+            "GIT_COMMITTER_EMAIL": "interchart-test@example.invalid",
+            "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_CONFIG_SYSTEM": "/dev/null",
+        }
+    )
+    if extra_path is not None:
+        env["PATH"] = f"{extra_path}{os.pathsep}{env.get('PATH', '')}"
+    return env
+
+
+def _git(repo, *args, env=None):
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        env=_clean_git_env(env),
+    )
+
+
+def _init_gsvdotcom_fixture(tmp_path, published_html_bytes, origin_url):
+    """Create an isolated bare upstream + local checkout with published embed HTML."""
+    bare = tmp_path / "gsvdotcom-upstream.git"
+    subprocess.run(
+        ["git", "init", "--bare", "--quiet", "--initial-branch=main", str(bare)],
+        check=True,
+        capture_output=True,
+        env=_clean_git_env(),
+    )
+
+    seed = tmp_path / "gsvdotcom-seed"
+    subprocess.run(
+        ["git", "init", "--quiet", "--initial-branch=main", str(seed)],
+        check=True,
+        capture_output=True,
+        env=_clean_git_env(),
+    )
+    target = seed / "public" / "interchart" / "embed" / "index.html"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(published_html_bytes)
+    _git(seed, "add", "public/interchart/embed/index.html")
+    _git(seed, "commit", "-qm", "seed published interchart")
+    _git(seed, "remote", "add", "origin", str(bare))
+    _git(seed, "push", "--quiet", "origin", "HEAD:refs/heads/main")
+
+    checkout = tmp_path / "gsvdotcom-checkout"
+    subprocess.run(
+        ["git", "clone", "--quiet", str(bare), str(checkout)],
+        check=True,
+        capture_output=True,
+        env=_clean_git_env(),
+    )
+    _git(checkout, "remote", "set-url", "origin", origin_url)
+    return bare, checkout
+
+
+def _make_git_fetch_push_harness(tmp_path, canonical_url, bare_repo):
+    """Test-only PATH git wrapper routing ONLY fetch/push for canonical_url to bare_repo.
+
+    `remote get-url` is untouched, so regenerate-and-deploy.sh executes its real
+    strict destination validation without any production bypass.
+    """
+    real_git = shutil.which("git")
+    assert real_git, "git binary must be available on PATH"
+    bin_dir = tmp_path / "git-harness-bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    shim = bin_dir / "git"
+    shim.write_text(
+        f"""#!/usr/bin/env bash
+set -euo pipefail
+subcmd=""
+args=("$@")
+i=0
+while [ "$i" -lt "${{#args[@]}}" ]; do
+  a="${{args[$i]}}"
+  case "$a" in
+    -C|-c|--git-dir|--work-tree)
+      i=$((i + 2))
+      continue
+      ;;
+    -*)
+      i=$((i + 1))
+      continue
+      ;;
+    *)
+      subcmd="$a"
+      break
+      ;;
+  esac
+done
+if [ "$subcmd" = "fetch" ] || [ "$subcmd" = "push" ]; then
+  exec {shlex.quote(real_git)} -c {shlex.quote(f"url.{bare_repo}.insteadOf={canonical_url}")} "$@"
+fi
+exec {shlex.quote(real_git)} "$@"
+""",
+        encoding="utf-8",
+    )
+    shim.chmod(0o755)
+    return bin_dir
+
+
+def test_guard0_refuses_existing_empty_clavain_dir_and_preserves_artifacts(interchart_dir, repo_root, tmp_path):
+    """Finding #2a: existing but empty os/Clavain/ must fail closed (exit 4)."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    shutil.rmtree(root / "os" / "Clavain")
+    (root / "os" / "Clavain").mkdir(parents=True)
+
+    out = tmp_path / "existing.html"
+    out.write_bytes((repo_root / "docs" / "diagrams" / "ecosystem.html").read_bytes())
+    before_html = out.read_bytes()
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
+
+    env = {**os.environ, "INTERCHART_SCAN_CACHE": str(scan_cache)}
+    result = _run(interchart_dir / "generate.sh", root, out, env=env)
+
+    assert result.returncode == 4, result.stderr
+    assert "could not see all its inputs" in result.stderr
+    assert "hub manifest" in result.stderr
+    assert out.read_bytes() == before_html
+    assert scan_cache.read_bytes() == before_cache
+
+
+@pytest.mark.parametrize(
+    "bad_manifest,expected_msg",
+    [
+        ("{not valid json", "malformed JSON"),
+        ("{}", "missing required metadata"),
+        ('{"name": "clavain"}', "missing required metadata"),
+        ('{"version": "1.0.0"}', "missing required metadata"),
+        ('{"name": "not-clavain", "version": "1.0.0"}', "missing required metadata"),
+        ('{"name": 123, "version": "1.0.0"}', "missing required metadata"),
+        ("[]", "missing required metadata"),
+    ],
+)
+def test_guard0_refuses_malformed_clavain_manifest_and_preserves_artifacts(
+    interchart_dir, repo_root, tmp_path, bad_manifest, expected_msg
+):
+    """Finding #2b: malformed or incomplete os/Clavain plugin.json must fail closed (exit 4)."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    manifest_path = root / "os" / "Clavain" / ".claude-plugin" / "plugin.json"
+    manifest_path.write_text(bad_manifest, encoding="utf-8")
+
+    out = tmp_path / "existing.html"
+    out.write_bytes((repo_root / "docs" / "diagrams" / "ecosystem.html").read_bytes())
+    before_html = out.read_bytes()
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
+
+    env = {**os.environ, "INTERCHART_SCAN_CACHE": str(scan_cache)}
+    result = _run(interchart_dir / "generate.sh", root, out, env=env)
+
+    assert result.returncode == 4, result.stderr
+    assert "could not see all its inputs" in result.stderr
+    assert expected_msg in result.stderr
+    assert out.read_bytes() == before_html
+    assert scan_cache.read_bytes() == before_cache
+
+
+def test_optional_non_hub_dir_without_manifest_warns_without_tripping_guard0(interchart_dir, tmp_path):
+    """Legitimate non-plugin dirs under interverse/ stay warnings, not Guard 0 failures."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    (root / "interverse" / "_scratch").mkdir(parents=True)
+
+    out = tmp_path / "ecosystem.html"
+    scan_cache = tmp_path / "scan.json"
+    env = {**os.environ, "INTERCHART_SCAN_CACHE": str(scan_cache)}
+    result = _run(interchart_dir / "generate.sh", root, out, env=env)
+
+    assert result.returncode == 0, result.stderr
+    assert "warn: no manifest" in result.stderr
+    assert out.exists()
+
+
+def test_scan_and_generate_exclude_all_wave1_retired_plugins_and_keep_interject(interchart_dir, tmp_path):
+    """Finding #3: all 17 Wave 1 retired plugin dirs are excluded; interject stays active."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+
+    # Populate interject (held active under mk-f313.20).
+    ij = root / "interverse" / "interject"
+    (ij / ".claude-plugin").mkdir(parents=True)
+    (ij / "skills" / "discover").mkdir(parents=True)
+    (ij / "skills" / "discover" / "SKILL.md").write_text(
+        "---\nname: discover\ndescription: Ambient discovery feed\n---\n",
+        encoding="utf-8",
+    )
+    (ij / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps(
+            {
+                "name": "interject",
+                "version": "0.1.15",
+                "description": "Ambient discovery and research engine",
+                "skills": ["../skills/discover"],
+                "mcpServers": {"interject": {"type": "stdio", "command": "interject-mcp"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # Populate ALL 17 Wave 1 retired plugins on disk (including interchart & interslack).
+    for retired in sorted(WAVE1_RETIRED_PLUGINS):
+        rdir = root / "interverse" / retired
+        (rdir / ".claude-plugin").mkdir(parents=True)
+        (rdir / "skills" / "legacy").mkdir(parents=True)
+        (rdir / "skills" / "legacy" / "SKILL.md").write_text(
+            f"---\nname: legacy\ndescription: Retired skill for {retired}\n---\n",
+            encoding="utf-8",
+        )
+        (rdir / ".claude-plugin" / "plugin.json").write_text(
+            json.dumps(
+                {
+                    "name": retired,
+                    "version": "0.1.0",
+                    "description": f"Companion plugin for Clavain ({retired})",
+                    "skills": ["../skills/legacy"],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    # Also test a retired plugin in a non-matching directory name.
+    aliased = root / "interverse" / "legacy-slack-alias"
+    (aliased / ".claude-plugin").mkdir(parents=True)
+    (aliased / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "interslack", "version": "0.1.2", "description": "Slack ops plugin"}),
+        encoding="utf-8",
+    )
+
+    scan_proc = subprocess.run(
+        ["node", str(interchart_dir / "scan.js"), str(root)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert scan_proc.returncode == 0, scan_proc.stderr
+    scanned = json.loads(scan_proc.stdout)
+    node_ids = {node["id"] for node in scanned["nodes"]}
+
+    for retired in sorted(WAVE1_RETIRED_PLUGINS):
+        assert retired not in node_ids, f"retired plugin {retired} leaked into scan.js nodes"
+        assert not any(nid.startswith(f"{retired}:") or f":{retired}:" in nid for nid in node_ids)
+        assert not any(
+            edge["source"] == retired or edge["target"] == retired for edge in scanned["edges"]
+        )
+        assert not any(
+            ov["source"] == retired or ov["target"] == retired for ov in scanned["overlaps"]
+        )
+
+    assert "interject" in node_ids
+    assert "interject:discover" in node_ids
+    assert "mcp:interject:interject" in node_ids
+
+    out = tmp_path / "ecosystem.html"
+    scan_cache = tmp_path / "scan.json"
+    gen = _run(
+        interchart_dir / "generate.sh",
+        root,
+        out,
+        env={**os.environ, "INTERCHART_SCAN_CACHE": str(scan_cache)},
+    )
+    assert gen.returncode == 0, gen.stderr
+    html = out.read_text(encoding="utf-8")
+    assert '"interject"' in html
+    assert '"interslack"' not in html
+    assert '"interchart"' not in html
+
+
+def test_regenerate_and_deploy_enforces_guard2_against_published_baseline(interchart_dir, repo_root, tmp_path):
+    """Finding #1: deploy wrapper materializes gsvdotcom baseline BEFORE generate.sh.
+
+    Reproduces Codex's 244 -> 40 (-83.6%) collapse scenario: wrapper must exit 3,
+    leave both the published diagram and data/scan.json byte-identical, make zero
+    commits/pushes, and cleanly tear down the detached worktree.
+    """
+    canonical_url = "https://github.com/mistakeknot/gsvdotcom.git"
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    published_bytes = (repo_root / "docs" / "diagrams" / "ecosystem.html").read_bytes()
+    bare, checkout = _init_gsvdotcom_fixture(tmp_path, published_bytes, canonical_url)
+    before_bare_sha = _git(bare, "rev-parse", "refs/heads/main").stdout.strip()
+    before_published = _git(bare, "show", "refs/heads/main:public/interchart/embed/index.html").stdout.encode("utf-8")
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
+
+    harness_bin = _make_git_fetch_push_harness(tmp_path, canonical_url, bare)
+    env = _clean_git_env(extra_path=harness_bin)
+    env["INTERCHART_SCAN_CACHE"] = str(scan_cache)
+    env["TMPDIR"] = str(tmp_path)
+
+    result = _run(interchart_dir / "regenerate-and-deploy.sh", root, checkout, env=env)
+
+    assert result.returncode == 3, result.stderr
+    assert "scan collapsed" in result.stderr
+    assert _git(bare, "rev-parse", "refs/heads/main").stdout.strip() == before_bare_sha
+    assert (
+        _git(bare, "show", "refs/heads/main:public/interchart/embed/index.html").stdout.encode("utf-8")
+        == before_published
+    )
+    assert (checkout / "public" / "interchart" / "embed" / "index.html").read_bytes() == published_bytes
+    assert scan_cache.read_bytes() == before_cache
+
+    worktrees = [
+        line for line in _git(checkout, "worktree", "list", "--porcelain").stdout.splitlines()
+        if line.startswith("worktree ")
+    ]
+    assert len(worktrees) == 1, f"detached worktree leaked after Guard 2 refusal: {worktrees}"
+
+
+def test_regenerate_and_deploy_guard0_failure_leaves_published_and_cache_untouched(
+    interchart_dir, repo_root, tmp_path
+):
+    """Deploy wrapper exits 4 on missing/empty os/Clavain and leaves artifacts untouched."""
+    canonical_url = "https://github.com/mistakeknot/gsvdotcom.git"
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    shutil.rmtree(root / "os" / "Clavain")
+    (root / "os" / "Clavain").mkdir(parents=True)
+
+    published_bytes = (repo_root / "docs" / "diagrams" / "ecosystem.html").read_bytes()
+    bare, checkout = _init_gsvdotcom_fixture(tmp_path, published_bytes, canonical_url)
+    before_bare_sha = _git(bare, "rev-parse", "refs/heads/main").stdout.strip()
+
+    scan_cache = tmp_path / "scan.json"
+    scan_cache.write_bytes((interchart_dir / "data" / "scan.json").read_bytes())
+    before_cache = scan_cache.read_bytes()
+
+    harness_bin = _make_git_fetch_push_harness(tmp_path, canonical_url, bare)
+    env = _clean_git_env(extra_path=harness_bin)
+    env["INTERCHART_SCAN_CACHE"] = str(scan_cache)
+    env["TMPDIR"] = str(tmp_path)
+
+    result = _run(interchart_dir / "regenerate-and-deploy.sh", root, checkout, env=env)
+
+    assert result.returncode == 4, result.stderr
+    assert _git(bare, "rev-parse", "refs/heads/main").stdout.strip() == before_bare_sha
+    assert scan_cache.read_bytes() == before_cache
+    worktrees = [
+        line for line in _git(checkout, "worktree", "list", "--porcelain").stdout.splitlines()
+        if line.startswith("worktree ")
+    ]
+    assert len(worktrees) == 1
+
+
+def test_regenerate_and_deploy_noop_and_legitimate_update_with_clean_worktree(interchart_dir, tmp_path):
+    """Valid deploy is idempotent when unchanged and publishes cleanly on non-collapsed growth."""
+    canonical_url = "https://github.com/mistakeknot/gsvdotcom.git"
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    seed_html = tmp_path / "seed.html"
+    scan_cache = tmp_path / "scan.json"
+    seed_run = _run(
+        interchart_dir / "generate.sh",
+        root,
+        seed_html,
+        env={**os.environ, "INTERCHART_SCAN_CACHE": str(scan_cache)},
+    )
+    assert seed_run.returncode == 0, seed_run.stderr
+
+    bare, checkout = _init_gsvdotcom_fixture(tmp_path, seed_html.read_bytes(), canonical_url)
+    sha0 = _git(bare, "rev-parse", "refs/heads/main").stdout.strip()
+
+    harness_bin = _make_git_fetch_push_harness(tmp_path, canonical_url, bare)
+    env = _clean_git_env(extra_path=harness_bin)
+    env["INTERCHART_SCAN_CACHE"] = str(scan_cache)
+    env["TMPDIR"] = str(tmp_path)
+
+    # 1. Identical estate -> no-op, zero commits pushed.
+    noop = _run(interchart_dir / "regenerate-and-deploy.sh", root, checkout, env=env)
+    assert noop.returncode == 0, noop.stderr
+    assert "no changes" in noop.stdout
+    assert _git(bare, "rev-parse", "refs/heads/main").stdout.strip() == sha0
+
+    # 2. Add a 17th plugin -> Guard 2 passes, commits & pushes to main.
+    pdir = root / "interverse" / "interdemo16"
+    (pdir / ".claude-plugin").mkdir(parents=True)
+    (pdir / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "interdemo16", "version": "0.1.0", "description": "Added synthetic plugin"}),
+        encoding="utf-8",
+    )
+    publish = _run(interchart_dir / "regenerate-and-deploy.sh", root, checkout, env=env)
+    assert publish.returncode == 0, publish.stderr
+    assert "published to" in publish.stdout
+
+    sha1 = _git(bare, "rev-parse", "refs/heads/main").stdout.strip()
+    assert sha1 != sha0
+    updated_html = _git(bare, "show", "refs/heads/main:public/interchart/embed/index.html").stdout
+    assert '"interdemo16"' in updated_html
+
+    worktrees = [
+        line for line in _git(checkout, "worktree", "list", "--porcelain").stdout.splitlines()
+        if line.startswith("worktree ")
+    ]
+    assert len(worktrees) == 1
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "fake-gsvdotcom",
+        "/tmp/fake-gsvdotcom",
+        "file:///tmp/fake-gsvdotcom.git",
+        "https://evil.example/gsvdotcom.git",
+        "https://evil.example/mistakeknot/gsvdotcom.git",
+        "https://github.com/otherorg/gsvdotcom.git",
+        "https://github.com/otherorg/gsvdotcom",
+        "https://github.com/mistakeknot/fake-gsvdotcom.git",
+        "https://github.com/mistakeknot/gsvdotcom-fork.git",
+        "https://github.com/mistakeknot/gsvdotcom.git.evil.example",
+        "https://github.com/mistakeknot/gsvdotcom/extra",
+        "http://github.com/mistakeknot/gsvdotcom.git",
+        "git@evil.example:mistakeknot/gsvdotcom.git",
+        "git@github.com:otherorg/gsvdotcom.git",
+        "ssh://git@github.com/otherorg/gsvdotcom.git",
+    ],
+)
+def test_regenerate_and_deploy_rejects_non_canonical_origin_urls(interchart_dir, tmp_path, bad_url):
+    """Finding #4a: substring matches and non-canonical origins must be rejected before fetch/generate."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    gsv = tmp_path / "repo"
+    subprocess.run(
+        ["git", "init", "--quiet", "--initial-branch=main", str(gsv)],
+        check=True,
+        capture_output=True,
+        env=_clean_git_env(),
+    )
+    _git(gsv, "remote", "add", "origin", bad_url)
+
+    scan_cache = tmp_path / "scan.json"
+    env = _clean_git_env()
+    env["INTERCHART_SCAN_CACHE"] = str(scan_cache)
+    env["TMPDIR"] = str(tmp_path)
+
+    result = _run(interchart_dir / "regenerate-and-deploy.sh", root, gsv, env=env)
+    assert result.returncode == 1, f"expected rejection for {bad_url!r}, got stdout={result.stdout!r} stderr={result.stderr!r}"
+    assert "refusing unapproved gsvdotcom origin" in result.stderr
+    assert not scan_cache.exists(), "destination failure must stop before running generate.sh"
+
+
+def test_regenerate_and_deploy_rejects_spoofed_pushurl_and_wrong_remote_or_branch(interchart_dir, tmp_path):
+    """Finding #4a: spoofed pushurl, multi-pushurl smuggling, wrong remote, and wrong branch fail closed."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    gsv = tmp_path / "repo"
+    subprocess.run(
+        ["git", "init", "--quiet", "--initial-branch=main", str(gsv)],
+        check=True,
+        capture_output=True,
+        env=_clean_git_env(),
+    )
+    _git(gsv, "remote", "add", "origin", "https://github.com/mistakeknot/gsvdotcom.git")
+
+    # 1. Spoofed pushurl
+    _git(gsv, "remote", "set-url", "--push", "origin", "/tmp/fake-gsvdotcom")
+    res_push = _run(interchart_dir / "regenerate-and-deploy.sh", root, gsv, env=_clean_git_env())
+    assert res_push.returncode == 1
+    assert "unapproved gsvdotcom origin push URL" in res_push.stderr
+
+    # 2. Multi-pushurl smuggling (canonical first, rogue second)
+    _git(gsv, "remote", "set-url", "--push", "origin", "https://github.com/mistakeknot/gsvdotcom.git")
+    _git(gsv, "remote", "set-url", "--add", "--push", "origin", "https://evil.example/gsvdotcom.git")
+    res_multi = _run(interchart_dir / "regenerate-and-deploy.sh", root, gsv, env=_clean_git_env())
+    assert res_multi.returncode == 1
+    assert "unapproved gsvdotcom origin push URL" in res_multi.stderr
+
+    # Restore clean single pushurl
+    _git(gsv, "config", "--unset-all", "remote.origin.pushurl")
+
+    # 3. Wrong remote
+    env_bad_remote = _clean_git_env()
+    env_bad_remote["INTERCHART_DEPLOY_REMOTE"] = "upstream"
+    res_remote = _run(
+        interchart_dir / "regenerate-and-deploy.sh", "--validate-destination", root, gsv, env=env_bad_remote
+    )
+    assert res_remote.returncode == 1
+    assert "unapproved remote" in res_remote.stderr
+
+    # 4. Wrong branch
+    env_bad_branch = _clean_git_env()
+    env_bad_branch["INTERCHART_DEPLOY_BRANCH"] = "gh-pages"
+    res_branch = _run(
+        interchart_dir / "regenerate-and-deploy.sh", "--validate-destination", root, gsv, env=env_bad_branch
+    )
+    assert res_branch.returncode == 1
+    assert "unapproved branch" in res_branch.stderr
+
+
+@pytest.mark.parametrize(
+    "good_url",
+    [
+        "https://github.com/mistakeknot/gsvdotcom",
+        "https://github.com/mistakeknot/gsvdotcom.git",
+        "git@github.com:mistakeknot/gsvdotcom",
+        "git@github.com:mistakeknot/gsvdotcom.git",
+        "ssh://git@github.com/mistakeknot/gsvdotcom",
+        "ssh://git@github.com/mistakeknot/gsvdotcom.git",
+        "https://github.com/gensysven/gsvdotcom",
+        "https://github.com/gensysven/gsvdotcom.git",
+        "git@github.com:gensysven/gsvdotcom",
+        "git@github.com:gensysven/gsvdotcom.git",
+        "ssh://git@github.com/gensysven/gsvdotcom",
+        "ssh://git@github.com/gensysven/gsvdotcom.git",
+    ],
+)
+def test_regenerate_and_deploy_accepts_canonical_gsvdotcom_urls(interchart_dir, tmp_path, good_url):
+    """Finding #4b: exact canonical HTTPS and SSH gsvdotcom GitHub URLs pass validation."""
+    root = _make_populated_root(tmp_path, plugin_count=16)
+    gsv = tmp_path / "repo"
+    subprocess.run(
+        ["git", "init", "--quiet", "--initial-branch=main", str(gsv)],
+        check=True,
+        capture_output=True,
+        env=_clean_git_env(),
+    )
+    _git(gsv, "remote", "add", "origin", good_url)
+
+    result = _run(
+        interchart_dir / "regenerate-and-deploy.sh",
+        "--validate-destination",
+        root,
+        gsv,
+        env=_clean_git_env(),
+    )
+    assert result.returncode == 0, f"expected acceptance for {good_url!r}, got stderr={result.stderr!r}"
+    assert "destination validated" in result.stdout

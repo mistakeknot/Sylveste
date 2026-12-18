@@ -40,3 +40,23 @@ def test_workflow_template_excludes_wave1_deprecated_overlays(interchart_dir):
 
     assert "interfluence" not in template
     assert "interkasten" not in template
+
+
+def test_scan_cache_tracks_current_interject_version_and_relationships(interchart_dir):
+    """Checked-in scan cache carries current interject v0.1.15 with edges and overlaps intact."""
+    data = json.loads((interchart_dir / "data" / "scan.json").read_text(encoding="utf-8"))
+
+    interject_node = next((node for node in data["nodes"] if node["id"] == "interject"), None)
+    assert interject_node is not None, "interject node missing from data/scan.json"
+    assert interject_node["meta"]["version"] == "0.1.15"
+
+    interject_edges = [
+        edge for edge in data["edges"]
+        if edge["source"] == "interject" or edge["target"] == "interject"
+    ]
+    interject_overlaps = [
+        overlap for overlap in data["overlaps"]
+        if overlap["source"] == "interject" or overlap["target"] == "interject"
+    ]
+    assert len(interject_edges) == 13
+    assert len(interject_overlaps) == 5

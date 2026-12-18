@@ -6,12 +6,87 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 INTERCHART_DIR="$SCRIPT_DIR"
 DEFAULT_ROOT="$(git -C "$INTERCHART_DIR" rev-parse --show-toplevel 2>/dev/null || (cd "$INTERCHART_DIR/../.." && pwd))"
+
+VALIDATE_ONLY=0
+if [ "${1:-}" = "--validate-destination" ]; then
+  VALIDATE_ONLY=1
+  shift
+fi
+
 SYLVESTE_ROOT="${1:-$DEFAULT_ROOT}"
 GSVDOTCOM_ROOT="${2:-${GSVDOTCOM_ROOT:-$HOME/projects/gsvdotcom}}"
 TARGET_REL="public/interchart/embed/index.html"
+TARGET_REMOTE="${INTERCHART_DEPLOY_REMOTE:-origin}"
+TARGET_BRANCH="${INTERCHART_DEPLOY_BRANCH:-main}"
+TARGET_REF="refs/heads/${TARGET_BRANCH}"
 LIVE_URL="https://generalsystemsventures.com/interchart/"
 LOCK_FILE="${TMPDIR:-/tmp}/interchart-publish-${UID:-unknown}.lock"
 SCAN_CACHE="${INTERCHART_SCAN_CACHE:-$INTERCHART_DIR/data/scan.json}"
+
+# Canonical GitHub identities for the approved gsvdotcom repository owned by
+# mistakeknot or gensysven. Exact anchored match only — never substring matching.
+is_canonical_gsvdotcom_url() {
+  local url="$1"
+  [[ "$url" =~ ^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)(mistakeknot|gensysven)/gsvdotcom(\.git)?$ ]]
+}
+
+validate_deploy_destination() {
+  local repo_root="$1"
+  local remote_name="$2"
+  local branch_name="$3"
+
+  if [ "$remote_name" != "origin" ]; then
+    echo "interchart: refusing deploy to unapproved remote '${remote_name:-<empty>}' (expected 'origin')" >&2
+    return 1
+  fi
+
+  if [ "$branch_name" != "main" ]; then
+    echo "interchart: refusing deploy to unapproved branch '${branch_name:-<empty>}' (expected 'main')" >&2
+    return 1
+  fi
+
+  if ! git -C "$repo_root" rev-parse --show-toplevel >/dev/null 2>&1; then
+    echo "interchart: gsvdotcom checkout not found at $repo_root" >&2
+    return 1
+  fi
+
+  local fetch_urls push_urls url
+  fetch_urls="$(git -C "$repo_root" remote get-url --all "$remote_name" 2>/dev/null || true)"
+  if [ -z "$fetch_urls" ]; then
+    echo "interchart: expected canonical gsvdotcom origin, found '<missing>'" >&2
+    return 1
+  fi
+  while IFS= read -r url; do
+    if ! is_canonical_gsvdotcom_url "$url"; then
+      echo "interchart: refusing unapproved gsvdotcom origin fetch URL '$url'" >&2
+      return 1
+    fi
+  done <<< "$fetch_urls"
+
+  push_urls="$(git -C "$repo_root" remote get-url --push --all "$remote_name" 2>/dev/null || true)"
+  if [ -z "$push_urls" ]; then
+    echo "interchart: expected canonical gsvdotcom push URL, found '<missing>'" >&2
+    return 1
+  fi
+  while IFS= read -r url; do
+    if ! is_canonical_gsvdotcom_url "$url"; then
+      echo "interchart: refusing unapproved gsvdotcom origin push URL '$url'" >&2
+      return 1
+    fi
+  done <<< "$push_urls"
+}
+
+if [ ! -d "$SYLVESTE_ROOT/interverse" ] || [ ! -d "$SYLVESTE_ROOT/os" ]; then
+  echo "interchart: Sylveste root not found at $SYLVESTE_ROOT" >&2
+  exit 1
+fi
+
+validate_deploy_destination "$GSVDOTCOM_ROOT" "$TARGET_REMOTE" "$TARGET_BRANCH"
+
+if [ "$VALIDATE_ONLY" = "1" ]; then
+  echo "interchart: destination validated ($TARGET_REMOTE/$TARGET_BRANCH)"
+  exit 0
+fi
 
 if command -v flock >/dev/null 2>&1; then
   exec 9>"$LOCK_FILE"
@@ -21,46 +96,48 @@ if command -v flock >/dev/null 2>&1; then
   fi
 fi
 
-if [ ! -d "$SYLVESTE_ROOT/interverse" ] || [ ! -d "$SYLVESTE_ROOT/os" ]; then
-  echo "interchart: Sylveste root not found at $SYLVESTE_ROOT" >&2
-  exit 1
-fi
-
-if ! git -C "$GSVDOTCOM_ROOT" rev-parse --show-toplevel >/dev/null 2>&1; then
-  echo "interchart: gsvdotcom checkout not found at $GSVDOTCOM_ROOT" >&2
-  exit 1
-fi
-
-REMOTE_URL=$(git -C "$GSVDOTCOM_ROOT" remote get-url origin 2>/dev/null || true)
-case "$REMOTE_URL" in
-  *gsvdotcom*) ;;
-  *)
-    echo "interchart: expected gsvdotcom origin, found '${REMOTE_URL:-<missing>}'" >&2
-    exit 1
-    ;;
-esac
-
 echo "interchart: source=$SYLVESTE_ROOT target=$GSVDOTCOM_ROOT/$TARGET_REL"
 
 canonical_publish_hash() {
   node -e "const fs=require('fs'); const crypto=require('crypto'); let text=fs.readFileSync(process.argv[1], 'utf8'); text=text.replace(/(\"generated\"\s*:\s*\")[^\"]+(\")/, '\$1__CANONICALIZED__\$2'); process.stdout.write(crypto.createHash('sha256').update(text).digest('hex'));" "$1"
 }
 
-# Generate to a temp file while refreshing the checked-in scan cache.
-TMPHTML=$(mktemp)
-WORKTREE_DIR=""
-trap 'rm -f "${TMPHTML:-}"; if [ -n "${WORKTREE_DIR:-}" ]; then git -C "$GSVDOTCOM_ROOT" worktree remove --force "$WORKTREE_DIR" 2>/dev/null || true; rm -rf "$WORKTREE_DIR"; fi' EXIT
+TMP_WORK=$(mktemp -d)
+TMPHTML="$TMP_WORK/ecosystem.html"
+WORKTREE_DIR="$TMP_WORK/worktree"
+cleanup() {
+  if [ -n "${WORKTREE_DIR:-}" ]; then
+    git -C "$GSVDOTCOM_ROOT" worktree remove --force "$WORKTREE_DIR" 2>/dev/null || true
+  fi
+  if [ -n "${TMP_WORK:-}" ]; then
+    rm -rf "$TMP_WORK"
+  fi
+}
+trap cleanup EXIT
 
-INTERCHART_SCAN_CACHE="$SCAN_CACHE" bash "$SCRIPT_DIR/generate.sh" "$SYLVESTE_ROOT" "$TMPHTML"
+# Materialize the published diagram from gsvdotcom origin/main BEFORE generation
+# so Guard 2 strictly checks the new scan against the live publication baseline.
+git -C "$GSVDOTCOM_ROOT" fetch --quiet "$TARGET_REMOTE" "$TARGET_BRANCH"
+if ! git -C "$GSVDOTCOM_ROOT" rev-parse --verify --quiet "refs/remotes/$TARGET_REMOTE/$TARGET_BRANCH" >/dev/null; then
+  echo "interchart: remote ref refs/remotes/$TARGET_REMOTE/$TARGET_BRANCH not found after fetch" >&2
+  exit 1
+fi
+git -C "$GSVDOTCOM_ROOT" worktree add --quiet --detach "$WORKTREE_DIR" "refs/remotes/$TARGET_REMOTE/$TARGET_BRANCH"
+
+BASELINE_HTML=""
+if [ -f "$WORKTREE_DIR/$TARGET_REL" ]; then
+  BASELINE_HTML="$WORKTREE_DIR/$TARGET_REL"
+  cp -f "$BASELINE_HTML" "$TMPHTML"
+fi
+
+# Generate into the temp file while refreshing the checked-in scan cache only
+# after all guards (including Guard 2 against BASELINE_HTML) pass.
+INTERCHART_SCAN_CACHE="$SCAN_CACHE" \
+  INTERCHART_BASELINE_HTML="$BASELINE_HTML" \
+  bash "$SCRIPT_DIR/generate.sh" "$SYLVESTE_ROOT" "$TMPHTML"
 
 NODE_COUNT=$(node -e "const fs=require('fs'); const j=JSON.parse(fs.readFileSync(process.argv[1], 'utf8')); console.log(j.stats.nodes);" "$SCAN_CACHE")
 EDGE_COUNT=$(node -e "const fs=require('fs'); const j=JSON.parse(fs.readFileSync(process.argv[1], 'utf8')); console.log(j.stats.edges);" "$SCAN_CACHE")
-
-# Publish via a temporary worktree on gsvdotcom/main.
-WORKTREE_DIR=$(mktemp -d)
-
-git -C "$GSVDOTCOM_ROOT" fetch --quiet origin main
-git -C "$GSVDOTCOM_ROOT" worktree add --quiet --detach "$WORKTREE_DIR" origin/main
 
 # No-op if the published target is unchanged relative to origin/main.
 if [ -f "$WORKTREE_DIR/$TARGET_REL" ]; then
@@ -72,6 +149,9 @@ if [ -f "$WORKTREE_DIR/$TARGET_REL" ]; then
   fi
 fi
 
+# Re-validate destination remote, branch, and canonical push URLs before staging/pushing.
+validate_deploy_destination "$WORKTREE_DIR" "$TARGET_REMOTE" "$TARGET_BRANCH"
+
 mkdir -p "$(dirname "$WORKTREE_DIR/$TARGET_REL")"
 cp -f "$TMPHTML" "$WORKTREE_DIR/$TARGET_REL"
 git -C "$WORKTREE_DIR" add "$TARGET_REL"
@@ -80,6 +160,6 @@ if git -C "$WORKTREE_DIR" diff --cached --quiet; then
   exit 0
 fi
 git -C "$WORKTREE_DIR" commit -m "chore: regenerate interchart ($NODE_COUNT nodes, $EDGE_COUNT edges)"
-git -C "$WORKTREE_DIR" push origin HEAD:main
+git -C "$WORKTREE_DIR" push "$TARGET_REMOTE" "HEAD:$TARGET_REF"
 
 echo "interchart: published to $LIVE_URL ($NODE_COUNT nodes, $EDGE_COUNT edges)"
