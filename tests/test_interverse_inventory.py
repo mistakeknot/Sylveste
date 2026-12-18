@@ -353,3 +353,28 @@ def test_publish_path_runs_inventory_gate_before_version_updates() -> None:
     assert "Interverse inventory drift gate" in script
     assert "check-rig-drift.sh" in script
     assert script.index("Interverse inventory drift gate") < script.index('phase "update-files"')
+
+
+def test_profile_overrides_exclude_wave1_deprecated_plugins_and_keep_interject() -> None:
+    wave1_deprecated = {
+        "interfluence",
+        "interscout",
+        "intersense",
+        "interseed",
+        "interop",
+        "interboxd",
+        "intercache",
+        "interchart",
+        "interdeploy",
+        "interform",
+        "intername",
+        "interslack",
+        "intertrack",
+        "interkasten",
+        "intertree",
+        "intership",
+        "interfer",
+    }
+    assert not (wave1_deprecated & set(inventory.PROFILE_NAME_OVERRIDES))
+    assert not (wave1_deprecated & set(inventory.DEFAULT_PROFILE_PLUGINS))
+    assert inventory.PROFILE_NAME_OVERRIDES["interject"] == "mcp"

@@ -27,15 +27,11 @@ TARGETS = [
     # SDK
     "sdk/interbase/AGENTS.md",
     # Interverse plugins
-    "interverse/interchart/AGENTS.md",
     "interverse/interdoc/AGENTS.md",
-    "interverse/interfluence/AGENTS.md",
     "interverse/interflux/AGENTS.md",
-    "interverse/interkasten/AGENTS.md",
     "interverse/interlearn/AGENTS.md",
     "interverse/interlock/AGENTS.md",
     "interverse/intermux/AGENTS.md",
-    "interverse/intername/AGENTS.md",
     "interverse/interpath/AGENTS.md",
     "interverse/interserve/AGENTS.md",
     "interverse/intertrust/AGENTS.md",

@@ -12,7 +12,6 @@ declare -A MODULE_DEST=(
   [intercore]="core/intercore/docs"
   [clavain]="os/clavain/docs"
   [interspect]="core/intercore/docs"
-  [interfluence]="interverse/interfluence/docs"
   [interlock]="interverse/interlock/docs"
   [interstat]="interverse/interstat/docs"
   [interserve]="interverse/interserve/docs"
@@ -27,7 +26,6 @@ MODULE_ORDER=(
   intercore
   clavain
   interspect
-  interfluence
   interlock
   interstat
   interserve
@@ -118,7 +116,7 @@ done
 
 VERIFICATION_OUTPUT="$(
   find docs -type f -name '*.md' \
-    | grep -iE 'interject|intercore|interspect|interfluence|interlock|interstat|interserve|intermap|intercheck|interflux|intersynth|clavain' \
+    | grep -iE 'interject|intercore|interspect|interlock|interstat|interserve|intermap|intercheck|interflux|intersynth|clavain' \
     | grep -vi 'linsenkasten' \
     | grep -v '/guides/' \
     | grep -v '/solutions/' || true

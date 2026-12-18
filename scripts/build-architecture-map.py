@@ -45,14 +45,14 @@ def paths_for(root: Path) -> tuple[Path, Path, Path, Path]:
 # /interflux:flux-drive, etc.
 REF_RE = re.compile(
     r"\b("
-    r"clavain|interbrowse|intercache|intercept|interchart|intercheck|intercraft|"
-    r"interdeep|interdeploy|interdev|interdoc|interfer|interfluence|interflux|"
-    r"interform|interhelm|interject|interjawn|interkasten|interknow|interlab|"
+    r"clavain|interbrowse|intercept|intercheck|intercraft|"
+    r"interdeep|interdev|interdoc|interflux|"
+    r"interhelm|interject|interjawn|interknow|interlab|"
     r"interlearn|interleave|interlens|interline|interlock|interlore|intermap|"
-    r"intermem|intermix|intermonk|intermux|intername|internext|interpath|"
+    r"intermem|intermix|intermonk|intermux|internext|interpath|"
     r"interpeer|interphase|interplug|interpub|interpulse|interrank|interscribe|"
-    r"intersearch|intersense|intership|intersight|interskill|interslack|"
-    r"interspect|interstat|intersynth|intertest|intertrace|intertree|intertrust|"
+    r"intersearch|intersight|interskill|"
+    r"interspect|interstat|intersynth|intertest|intertrace|intertrust|"
     r"interwatch|tldr-swinton|tool-time|tuivision"
     r")\b"
 )

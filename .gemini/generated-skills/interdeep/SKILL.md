@@ -136,7 +136,6 @@ The `deep-research` skill defines a 5-phase protocol:
 | interject | Search providers (Exa, arXiv, HN, GitHub) via `interject_search` | recommended |
 | interflux/exa | Web search via `web_search_exa` | optional |
 | interknow | Knowledge storage via `interknow_qmd__search` | optional |
-| intercache | Result caching | optional |
 | interlens | Thinking gap detection via `detect_thinking_gaps` | optional |
 | intersynth | Advanced synthesis | optional |
 

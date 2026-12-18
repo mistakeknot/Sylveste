@@ -1,0 +1,4993 @@
+{
+  "generated": "2026-07-23T14:53:42.000Z",
+  "stats": {
+    "nodes": 244,
+    "edges": 320,
+    "overlaps": 38,
+    "byType": {
+      "monorepo": 1,
+      "ecosystem": 1,
+      "plugin": 59,
+      "skill": 116,
+      "mcp-server": 20,
+      "hook-event": 7,
+      "agent": 35,
+      "hub": 1,
+      "kernel": 1,
+      "service": 1,
+      "sdk": 1,
+      "tui": 1
+    }
+  },
+  "nodes": [
+    {
+      "id": "sylveste",
+      "type": "monorepo",
+      "label": "Sylveste",
+      "description": "Open-source autonomous software development agency platform",
+      "meta": {
+        "repoUrl": "https://github.com/mistakeknot/Sylveste"
+      }
+    },
+    {
+      "id": "interverse",
+      "type": "ecosystem",
+      "label": "Interverse",
+      "description": "Companion plugin ecosystem (33+ plugins)",
+      "meta": {
+        "repoUrl": "https://github.com/mistakeknot/Interverse"
+      }
+    },
+    {
+      "id": "cujgel",
+      "type": "plugin",
+      "label": "cujgel",
+      "description": "CUJ design system: discover \u2192 teardown \u2192 provoke \u2192 capture \u2192 derive \u2192 consume; evidence-first schema; agent-consumable",
+      "meta": {
+        "version": "0.2.1",
+        "path": "interverse/cujgel",
+        "repoUrl": "https://github.com/mistakeknot/cujgel",
+        "commandCount": 7
+      }
+    },
+    {
+      "id": "cujgel:cujgel-engine",
+      "type": "skill",
+      "label": "cujgel-engine",
+      "description": "Internal engine skill for the cujgel pipeline (discover \u2192 teardown \u2192 provoke \u2192 capture \u2192 derive \u2192 consume). Invoked via",
+      "meta": {
+        "plugin": "cujgel",
+        "path": "interverse/cujgel/skills/cujgel-engine",
+        "repoUrl": "https://github.com/mistakeknot/cujgel"
+      }
+    },
+    {
+      "id": "intercache",
+      "type": "plugin",
+      "label": "intercache",
+      "description": "Cross-session semantic cache for Claude Code. Content-addressed blob storage, per-project manifests, and session",
+      "meta": {
+        "version": "0.2.1",
+        "path": "interverse/intercache",
+        "repoUrl": "https://github.com/mistakeknot/intercache"
+      }
+    },
+    {
+      "id": "mcp:intercache:intercache",
+      "type": "mcp-server",
+      "label": "intercache",
+      "description": "MCP server for intercache \u2014 provides intercache tools via stdio",
+      "meta": {
+        "plugin": "intercache",
+        "type": "stdio",
+        "command": "bash",
+        "repoUrl": "https://github.com/mistakeknot/intercache"
+      }
+    },
+    {
+      "id": "intercheck",
+      "type": "plugin",
+      "label": "intercheck",
+      "description": "Code quality guards and session health monitoring",
+      "meta": {
+        "version": "0.2.2",
+        "path": "interverse/intercheck",
+        "repoUrl": "https://github.com/mistakeknot/intercheck"
+      }
+    },
+    {
+      "id": "intercheck:quality",
+      "type": "skill",
+      "label": "quality",
+      "description": "Code quality metrics \u2014 syntax errors and auto-format activity for the current session",
+      "meta": {
+        "plugin": "intercheck",
+        "path": "interverse/intercheck/skills/quality",
+        "repoUrl": "https://github.com/mistakeknot/intercheck"
+      }
+    },
+    {
+      "id": "hook:PostToolUse",
+      "type": "hook-event",
+      "label": "PostToolUse",
+      "description": "Fires after a tool executes \u2014 audit results, trigger follow-up actions",
+      "meta": {
+        "docsUrl": "https://docs.anthropic.com/en/docs/claude-code/hooks"
+      }
+    },
+    {
+      "id": "intercraft",
+      "type": "plugin",
+      "label": "intercraft",
+      "description": "Agent-native architecture patterns \u2014 design, review, and audit for agent-first applications.",
+      "meta": {
+        "version": "0.1.3",
+        "path": "interverse/intercraft",
+        "repoUrl": "https://github.com/mistakeknot/intercraft",
+        "commandCount": 1
+      }
+    },
+    {
+      "id": "intercraft:agent-native-architecture",
+      "type": "skill",
+      "label": "agent-native-architecture",
+      "description": "Build agent-native applications where agents are first-class citizens. Use when designing autonomous agents, creating",
+      "meta": {
+        "plugin": "intercraft",
+        "path": "interverse/intercraft/skills/agent-native-architecture",
+        "repoUrl": "https://github.com/mistakeknot/intercraft"
+      }
+    },
+    {
+      "id": "intercraft:agent:agent-native-reviewer",
+      "type": "agent",
+      "label": "agent-native-reviewer",
+      "description": "Reviews code to ensure agent-native parity \u2014 any action a user can take, an agent can also take. Use after adding UI",
+      "meta": {
+        "plugin": "intercraft",
+        "path": "./agents/review/agent-native-reviewer.md",
+        "repoUrl": "https://github.com/mistakeknot/intercraft"
+      }
+    },
+    {
+      "id": "intercut",
+      "type": "plugin",
+      "label": "intercut",
+      "description": "Friction journal: papercut CLI + /papercuts review \u2014 log small friction in the moment, cluster it later",
+      "meta": {
+        "version": "0.1.0",
+        "path": "interverse/intercut",
+        "repoUrl": "https://github.com/mistakeknot/intercut",
+        "commandCount": 1
+      }
+    },
+    {
+      "id": "hook:SessionStart",
+      "type": "hook-event",
+      "label": "SessionStart",
+      "description": "Fires when a Claude Code session begins \u2014 initialize state, check prerequisites, load context",
+      "meta": {
+        "docsUrl": "https://docs.anthropic.com/en/docs/claude-code/hooks"
+      }
+    },
+    {
+      "id": "interdeep",
+      "type": "plugin",
+      "label": "interdeep",
+      "description": "Deep research plugin \u2014 content extraction and research orchestration via MCP tools.",
+      "meta": {
+        "version": "0.1.6",
+        "path": "interverse/interdeep",
+        "repoUrl": "https://github.com/mistakeknot/interdeep",
+        "commandCount": 1
+      }
+    },
+    {
+      "id": "interdeep:deep-research",
+      "type": "skill",
+      "label": "deep-research",
+      "description": "Orchestrate a multi-phase deep research session using MCP tools and companion plugins",
+      "meta": {
+        "plugin": "interdeep",
+        "path": "interverse/interdeep/skills/deep-research",
+        "repoUrl": "https://github.com/mistakeknot/interdeep"
+      }
+    },
+    {
+      "id": "interdeep:agent:research-planner",
+      "type": "agent",
+      "label": "research-planner",
+      "description": "Decompose a research query into targeted sub-queries with source routing",
+      "meta": {
+        "plugin": "interdeep",
+        "path": "./agents/research-planner.md",
+        "repoUrl": "https://github.com/mistakeknot/interdeep"
+      }
+    },
+    {
+      "id": "interdeep:agent:source-evaluator",
+      "type": "agent",
+      "label": "source-evaluator",
+      "description": "Assess source credibility and relevance for research findings",
+      "meta": {
+        "plugin": "interdeep",
+        "path": "./agents/source-evaluator.md",
+        "repoUrl": "https://github.com/mistakeknot/interdeep"
+      }
+    },
+    {
+      "id": "interdeep:agent:report-compiler",
+      "type": "agent",
+      "label": "report-compiler",
+      "description": "Assemble evaluated research findings into a structured markdown report",
+      "meta": {
+        "plugin": "interdeep",
+        "path": "./agents/report-compiler.md",
+        "repoUrl": "https://github.com/mistakeknot/interdeep"
+      }
+    },
+    {
+      "id": "mcp:interdeep:interdeep",
+      "type": "mcp-server",
+      "label": "interdeep",
+      "description": "MCP server for interdeep \u2014 provides interdeep tools via stdio",
+      "meta": {
+        "plugin": "interdeep",
+        "command": "${CLAUDE_PLUGIN_ROOT}/scripts/launch-mcp.sh",
+        "repoUrl": "https://github.com/mistakeknot/interdeep"
+      }
+    },
+    {
+      "id": "interdev",
+      "type": "plugin",
+      "label": "interdev",
+      "description": "Developer tooling for Claude Code \u2014 MCP CLI interaction and Claude Code reference.",
+      "meta": {
+        "version": "0.2.0",
+        "path": "interverse/interdev",
+        "repoUrl": "https://github.com/mistakeknot/interdev"
+      }
+    },
+    {
+      "id": "interdev:mcp-cli",
+      "type": "skill",
+      "label": "mcp-cli",
+      "description": "Interacting with MCP servers on-demand via the mcp CLI tool \u2014 discover tools, resources, and prompts without polluting",
+      "meta": {
+        "plugin": "interdev",
+        "path": "interverse/interdev/skills/mcp-cli",
+        "repoUrl": "https://github.com/mistakeknot/interdev"
+      }
+    },
+    {
+      "id": "interdev:working-with-claude-code",
+      "type": "skill",
+      "label": "working-with-claude-code",
+      "description": "Working with Claude Code CLI, plugins, hooks, MCP servers, skills, configuration, or any Claude Code feature - provides",
+      "meta": {
+        "plugin": "interdev",
+        "path": "interverse/interdev/skills/working-with-claude-code",
+        "repoUrl": "https://github.com/mistakeknot/interdev"
+      }
+    },
+    {
+      "id": "interdoc",
+      "type": "plugin",
+      "label": "interdoc",
+      "description": "Recursive AGENTS.md generator with integrated Oracle critique, CLAUDE.md harmonization, incremental updates, diff",
+      "meta": {
+        "version": "5.2.3",
+        "path": "interverse/interdoc",
+        "repoUrl": "https://github.com/mistakeknot/interdoc",
+        "commandCount": 1
+      }
+    },
+    {
+      "id": "interdoc:interdoc-engine",
+      "type": "skill",
+      "label": "interdoc-engine",
+      "description": "Invoked from /interdoc command \u2014 runs the AGENTS.md generation, harmonization, and Oracle-critique pipeline. Internal",
+      "meta": {
+        "plugin": "interdoc",
+        "path": "interverse/interdoc/skills/interdoc",
+        "repoUrl": "https://github.com/mistakeknot/interdoc"
+      }
+    },
+    {
+      "id": "interfer",
+      "type": "plugin",
+      "label": "interfer",
+      "description": "Local MLX-LM inference server for Apple Silicon. Custom serving layer with priority queuing, thermal-aware scheduling",
+      "meta": {
+        "version": "0.1.0",
+        "path": "interverse/interfer",
+        "repoUrl": "https://github.com/mistakeknot/interfer"
+      }
+    },
+    {
+      "id": "mcp:interfer:interfer",
+      "type": "mcp-server",
+      "label": "interfer",
+      "description": "MCP server for interfer \u2014 provides interfer tools via stdio",
+      "meta": {
+        "plugin": "interfer",
+        "type": "stdio",
+        "command": "uv",
+        "repoUrl": "https://github.com/mistakeknot/interfer"
+      }
+    },
+    {
+      "id": "interfluence",
+      "type": "plugin",
+      "label": "interfluence",
+      "description": "[DEPRECATED \u2014 use intervox] Analyze your writing style and adapt Claude's output to sound like you. Replaced by intervox",
+      "meta": {
+        "version": "0.2.13",
+        "path": "interverse/interfluence",
+        "repoUrl": "https://github.com/mistakeknot/interfluence",
+        "commandCount": 1
+      }
+    },
+    {
+      "id": "interfluence:voice-analyze",
+      "type": "skill",
+      "label": "voice-analyze",
+      "description": "Generate/update a voice profile from the corpus. Use on \"analyze my writing\", \"build voice profile\", or \"generate voice",
+      "meta": {
+        "plugin": "interfluence",
+        "path": "interverse/interfluence/skills/analyze",
+        "repoUrl": "https://github.com/mistakeknot/interfluence"
+      }
+    },
+    {
+      "id": "interfluence:apply",
+      "type": "skill",
+      "label": "apply",
+      "description": "Rewrite a file or text in the user's voice. Use on \"apply my voice\", \"rewrite in my style\", \"make this sound like me\"",
+      "meta": {
+        "plugin": "interfluence",
+        "path": "interverse/interfluence/skills/apply",
+        "repoUrl": "https://github.com/mistakeknot/interfluence"
+      }
+    },
+    {
+      "id": "interfluence:compare",
+      "type": "skill",
+      "label": "compare",
+      "description": "Compare AI-generated text against the user's voice profile. Use on \"compare\", \"does this sound like me\", or",
+      "meta": {
+        "plugin": "interfluence",
+        "path": "interverse/interfluence/skills/compare",
+        "repoUrl": "https://github.com/mistakeknot/interfluence"
+      }
+    },
+    {
+      "id": "interfluence:ingest",
+      "type": "skill",
+      "label": "ingest",
+      "description": "Add writing samples to the interfluence corpus. Use on \"ingest\", \"add writing sample\", \"add my blog post\", or a URL/path",
+      "meta": {
+        "plugin": "interfluence",
+        "path": "interverse/interfluence/skills/ingest",
+        "repoUrl": "https://github.com/mistakeknot/interfluence"
+      }
+    },
+    {
+      "id": "interfluence:optimize",
+      "type": "skill",
+      "label": "optimize",
+      "description": "Optimize voice profile for token efficiency \u2014 dedup rules, cut meta, convert atmosphere to directives. Target 20%+",
+      "meta": {
+        "plugin": "interfluence",
+        "path": "interverse/interfluence/skills/optimize",
+        "repoUrl": "https://github.com/mistakeknot/interfluence"
+      }
+    },
+    {
+      "id": "interfluence:refine",
+      "type": "skill",
+      "label": "refine",
+      "description": "Refine voice profile interactively. Use on \"refine voice\", \"adjust my style\", \"that's not how I'd say it\", or",
+      "meta": {
+        "plugin": "interfluence",
+        "path": "interverse/interfluence/skills/refine",
+        "repoUrl": "https://github.com/mistakeknot/interfluence"
+      }
+    },
+    {
+      "id": "interfluence:agent:voice-analyzer",
+      "type": "agent",
+      "label": "voice-analyzer",
+      "description": "Deep analysis agent for generating voice profiles from writing corpora. Use when analyzing writing samples to produce or",
+      "meta": {
+        "plugin": "interfluence",
+        "path": "./agents/voice-analyzer.md",
+        "repoUrl": "https://github.com/mistakeknot/interfluence"
+      }
+    },
+    {
+      "id": "mcp:interfluence:interfluence",
+      "type": "mcp-server",
+      "label": "interfluence",
+      "description": "MCP server for interfluence \u2014 provides interfluence tools via stdio",
+      "meta": {
+        "plugin": "interfluence",
+        "type": "stdio",
+        "command": "node",
+        "repoUrl": "https://github.com/mistakeknot/interfluence"
+      }
+    },
+    {
+      "id": "interflux",
+      "type": "plugin",
+      "label": "interflux",
+      "description": "Multi-agent review and research with scored triage, domain detection, content slicing, intermediate finding sharing, and",
+      "meta": {
+        "version": "0.2.82",
+        "path": "interverse/interflux",
+        "repoUrl": "https://github.com/mistakeknot/interflux",
+        "commandCount": 8
+      }
+    },
+    {
+      "id": "interflux:flux-engine",
+      "type": "skill",
+      "label": "flux-engine",
+      "description": "Invoked from /flux-drive or /flux-research \u2014 runs multi-agent triage, dispatch, synthesis. Internal engine; users invoke",
+      "meta": {
+        "plugin": "interflux",
+        "path": "interverse/interflux/skills/flux-engine",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:flux-review-engine",
+      "type": "skill",
+      "label": "flux-review-engine",
+      "description": "Invoked from /flux-review \u2014 runs multi-track deep review across semantic-distance tiers (adjacent \u2192 orthogonal \u2192 distant",
+      "meta": {
+        "plugin": "interflux",
+        "path": "interverse/interflux/skills/flux-review-engine",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:flux-melange-engine",
+      "type": "skill",
+      "label": "flux-melange-engine",
+      "description": "Invoked from /flux-melange \u2014 runs a goal-seeking, multi-round review loop. A single append-only HEAT LEDGER is threaded",
+      "meta": {
+        "plugin": "interflux",
+        "path": "interverse/interflux/skills/flux-melange-engine",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:best-practices-researcher",
+      "type": "agent",
+      "label": "best-practices-researcher",
+      "description": "Researches and synthesizes external best practices, documentation, and examples for any technology or framework. Use",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/research/best-practices-researcher.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:framework-docs-researcher",
+      "type": "agent",
+      "label": "framework-docs-researcher",
+      "description": "Gathers comprehensive documentation and best practices for frameworks, libraries, or dependencies. Use when you need",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/research/framework-docs-researcher.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:git-history-analyzer",
+      "type": "agent",
+      "label": "git-history-analyzer",
+      "description": "Performs archaeological analysis of git history to trace code evolution, identify contributors, and understand why code",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/research/git-history-analyzer.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:learnings-researcher",
+      "type": "agent",
+      "label": "learnings-researcher",
+      "description": "Searches docs/solutions/ for relevant past solutions by frontmatter metadata. Use before implementing features or fixing",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/research/learnings-researcher.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:repo-research-analyst",
+      "type": "agent",
+      "label": "repo-research-analyst",
+      "description": "Conducts thorough research on repository structure, documentation, conventions, and implementation patterns. Use when",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/research/repo-research-analyst.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-architecture",
+      "type": "agent",
+      "label": "fd-architecture",
+      "description": "Flux-drive Architecture & Design reviewer \u2014 evaluates module boundaries, coupling, design patterns, anti-patterns, code",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-architecture.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-correctness",
+      "type": "agent",
+      "label": "fd-correctness",
+      "description": "Flux-drive Correctness reviewer \u2014 evaluates data consistency, transaction safety, race conditions, async bugs, and",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-correctness.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-decisions",
+      "type": "agent",
+      "label": "fd-decisions",
+      "description": "Flux-drive Decision Quality reviewer \u2014 evaluates decision traps, cognitive biases, uncertainty handling, strategic",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-decisions.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-game-design",
+      "type": "agent",
+      "label": "fd-game-design",
+      "description": "Flux-drive Game Design reviewer \u2014 evaluates balance, pacing, player psychology, feedback loops, emergent behavior, and",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-game-design.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-people",
+      "type": "agent",
+      "label": "fd-people",
+      "description": "Flux-drive Human Systems reviewer \u2014 evaluates trust dynamics, power structures, communication patterns, team culture",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-people.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-perception",
+      "type": "agent",
+      "label": "fd-perception",
+      "description": "Flux-drive Sensemaking reviewer \u2014 evaluates mental models, information quality, temporal reasoning, and perceptual blind",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-perception.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-performance",
+      "type": "agent",
+      "label": "fd-performance",
+      "description": "Flux-drive Performance reviewer \u2014 evaluates rendering bottlenecks, data access patterns, algorithmic complexity, memory",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-performance.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-quality",
+      "type": "agent",
+      "label": "fd-quality",
+      "description": "Flux-drive Quality & Style reviewer \u2014 evaluates naming, conventions, test approach, error handling, and",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-quality.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-resilience",
+      "type": "agent",
+      "label": "fd-resilience",
+      "description": "Flux-drive Adaptive Capacity reviewer \u2014 evaluates antifragility, creative constraints, resource allocation, innovation",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-resilience.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-safety",
+      "type": "agent",
+      "label": "fd-safety",
+      "description": "Flux-drive Safety reviewer \u2014 evaluates security threats, credential handling, trust boundaries, deployment risk",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-safety.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-systems",
+      "type": "agent",
+      "label": "fd-systems",
+      "description": "Flux-drive Systems Thinking reviewer \u2014 evaluates feedback loops, emergence, causal reasoning, unintended consequences",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-systems.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interflux:agent:fd-user-product",
+      "type": "agent",
+      "label": "fd-user-product",
+      "description": "Flux-drive User & Product reviewer \u2014 evaluates user flows, UX friction, value proposition, problem validation, scope",
+      "meta": {
+        "plugin": "interflux",
+        "path": "./agents/review/fd-user-product.md",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "mcp:interflux:exa",
+      "type": "mcp-server",
+      "label": "exa",
+      "description": "MCP server for interflux \u2014 provides exa tools via stdio",
+      "meta": {
+        "plugin": "interflux",
+        "type": "stdio",
+        "command": "${CLAUDE_PLUGIN_ROOT}/scripts/launch-exa.sh",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "mcp:interflux:openrouter-dispatch",
+      "type": "mcp-server",
+      "label": "openrouter-dispatch",
+      "description": "MCP server for interflux \u2014 provides openrouter-dispatch tools via stdio",
+      "meta": {
+        "plugin": "interflux",
+        "type": "stdio",
+        "command": "${CLAUDE_PLUGIN_ROOT}/scripts/launch-openrouter.sh",
+        "repoUrl": "https://github.com/mistakeknot/interflux"
+      }
+    },
+    {
+      "id": "interform",
+      "type": "plugin",
+      "label": "interform",
+      "description": "Design patterns and visual quality for Claude Code \u2014 distinctive, production-grade interfaces.",
+      "meta": {
+        "version": "0.1.0",
+        "path": "interverse/interform",
+        "repoUrl": "https://github.com/mistakeknot/interform"
+      }
+    },
+    {
+      "id": "interform:distinctive-design",
+      "type": "skill",
+      "label": "distinctive-design",
+      "description": "Creating distinctive, production-grade interfaces with high design quality \u2014 web, TUI, native, or print. Generates",
+      "meta": {
+        "plugin": "interform",
+        "path": "interverse/interform/skills/distinctive-design",
+        "repoUrl": "https://github.com/mistakeknot/interform"
+      }
+    },
+    {
+      "id": "interhelm",
+      "type": "plugin",
+      "label": "interhelm",
+      "description": "Agent-as-operator runtime diagnostics \u2014 teaches agents to observe and control running applications via diagnostic HTTP",
+      "meta": {
+        "version": "0.2.2",
+        "path": "interverse/interhelm",
+        "repoUrl": "https://github.com/mistakeknot/interhelm"
+      }
+    },
+    {
+      "id": "interhelm:runtime-diagnostics",
+      "type": "skill",
+      "label": "runtime-diagnostics",
+      "description": "Verifying a running native app works after code changes, you cannot use browser DevTools, or need to check runtime state",
+      "meta": {
+        "plugin": "interhelm",
+        "path": "interverse/interhelm/skills/runtime-diagnostics",
+        "repoUrl": "https://github.com/mistakeknot/interhelm"
+      }
+    },
+    {
+      "id": "interhelm:smoke-test-design",
+      "type": "skill",
+      "label": "smoke-test-design",
+      "description": "Designing end-to-end verification for a running application \u2014 teaches the executable contract pattern where smoke tests",
+      "meta": {
+        "plugin": "interhelm",
+        "path": "interverse/interhelm/skills/smoke-test-design",
+        "repoUrl": "https://github.com/mistakeknot/interhelm"
+      }
+    },
+    {
+      "id": "interhelm:cuj-verification",
+      "type": "skill",
+      "label": "cuj-verification",
+      "description": "Verifying critical user journeys in a running application without screenshots \u2014 queries structured /diag/ui/state",
+      "meta": {
+        "plugin": "interhelm",
+        "path": "interverse/interhelm/skills/cuj-verification",
+        "repoUrl": "https://github.com/mistakeknot/interhelm"
+      }
+    },
+    {
+      "id": "interhelm:diagnostic-maturation",
+      "type": "skill",
+      "label": "diagnostic-maturation",
+      "description": "Evolving a basic diagnostic server scaffold into a production-grade operator toolkit. Guides 6 maturation levels (domain",
+      "meta": {
+        "plugin": "interhelm",
+        "path": "interverse/interhelm/skills/diagnostic-maturation",
+        "repoUrl": "https://github.com/mistakeknot/interhelm"
+      }
+    },
+    {
+      "id": "interhelm:agent:runtime-reviewer",
+      "type": "agent",
+      "label": "runtime-reviewer",
+      "description": "Reviews diagnostic server implementations for pattern completeness, security, and performance. Use when an agent has",
+      "meta": {
+        "plugin": "interhelm",
+        "path": "./agents/review/runtime-reviewer.md",
+        "repoUrl": "https://github.com/mistakeknot/interhelm"
+      }
+    },
+    {
+      "id": "interject",
+      "type": "plugin",
+      "label": "interject",
+      "description": "Ambient discovery and research engine. Continuously scans arXiv, Hacker News, GitHub, and Anthropic docs for new",
+      "meta": {
+        "version": "0.1.14",
+        "path": "interverse/interject",
+        "repoUrl": "https://github.com/mistakeknot/interject"
+      }
+    },
+    {
+      "id": "interject:discover",
+      "type": "skill",
+      "label": "discover",
+      "description": "Deep dive on a specific topic across all sources",
+      "meta": {
+        "plugin": "interject",
+        "path": "interverse/interject/skills/discover",
+        "repoUrl": "https://github.com/mistakeknot/interject"
+      }
+    },
+    {
+      "id": "interject:inbox",
+      "type": "skill",
+      "label": "inbox",
+      "description": "Review pending discoveries \u2014 promote or dismiss interactively",
+      "meta": {
+        "plugin": "interject",
+        "path": "interverse/interject/skills/inbox",
+        "repoUrl": "https://github.com/mistakeknot/interject"
+      }
+    },
+    {
+      "id": "interject:profile",
+      "type": "skill",
+      "label": "profile",
+      "description": "View and tune your Interject interest profile",
+      "meta": {
+        "plugin": "interject",
+        "path": "interverse/interject/skills/profile",
+        "repoUrl": "https://github.com/mistakeknot/interject"
+      }
+    },
+    {
+      "id": "interject:scan",
+      "type": "skill",
+      "label": "scan",
+      "description": "Run a full scan across all sources or a specific source for new discoveries",
+      "meta": {
+        "plugin": "interject",
+        "path": "interverse/interject/skills/scan",
+        "repoUrl": "https://github.com/mistakeknot/interject"
+      }
+    },
+    {
+      "id": "interject:interject-status",
+      "type": "skill",
+      "label": "interject-status",
+      "description": "Dashboard of scan health, recommendation stats, and adapter status",
+      "meta": {
+        "plugin": "interject",
+        "path": "interverse/interject/skills/status",
+        "repoUrl": "https://github.com/mistakeknot/interject"
+      }
+    },
+    {
+      "id": "mcp:interject:interject",
+      "type": "mcp-server",
+      "label": "interject",
+      "description": "MCP server for interject \u2014 provides interject tools via stdio",
+      "meta": {
+        "plugin": "interject",
+        "type": "stdio",
+        "command": "${CLAUDE_PLUGIN_ROOT}/bin/launch-mcp.sh",
+        "repoUrl": "https://github.com/mistakeknot/interject"
+      }
+    },
+    {
+      "id": "interkasten",
+      "type": "plugin",
+      "label": "interkasten",
+      "description": "Living bridge between your projects folder and Notion \u2014 bidirectional sync with adaptive AI documentation and pagent",
+      "meta": {
+        "version": "0.4.25",
+        "path": "interverse/interkasten",
+        "repoUrl": "https://github.com/mistakeknot/interkasten",
+        "commandCount": 3
+      }
+    },
+    {
+      "id": "interkasten:onboard",
+      "type": "skill",
+      "label": "onboard",
+      "description": "Notion workspace onboarding \u2014 connect databases, configure sync mappings",
+      "meta": {
+        "plugin": "interkasten",
+        "path": "interverse/interkasten/skills/onboard",
+        "repoUrl": "https://github.com/mistakeknot/interkasten"
+      }
+    },
+    {
+      "id": "interkasten:interkasten-doctor",
+      "type": "skill",
+      "label": "interkasten-doctor",
+      "description": "Self-Diagnosis & Health Check",
+      "meta": {
+        "plugin": "interkasten",
+        "path": "interverse/interkasten/skills/doctor",
+        "repoUrl": "https://github.com/mistakeknot/interkasten"
+      }
+    },
+    {
+      "id": "interkasten:webhook-setup",
+      "type": "skill",
+      "label": "webhook-setup",
+      "description": "Webhook Setup \u2014 Configure Notion webhook sync",
+      "meta": {
+        "plugin": "interkasten",
+        "path": "interverse/interkasten/skills/webhook-setup",
+        "repoUrl": "https://github.com/mistakeknot/interkasten"
+      }
+    },
+    {
+      "id": "mcp:interkasten:interkasten",
+      "type": "mcp-server",
+      "label": "interkasten",
+      "description": "MCP server for interkasten \u2014 provides interkasten tools via stdio",
+      "meta": {
+        "plugin": "interkasten",
+        "type": "stdio",
+        "command": "bash",
+        "repoUrl": "https://github.com/mistakeknot/interkasten"
+      }
+    },
+    {
+      "id": "hook:Stop",
+      "type": "hook-event",
+      "label": "Stop",
+      "description": "Fires when Claude Code stops \u2014 handoff checks, session summaries, final sync",
+      "meta": {
+        "docsUrl": "https://docs.anthropic.com/en/docs/claude-code/hooks"
+      }
+    },
+    {
+      "id": "interknow",
+      "type": "plugin",
+      "label": "interknow",
+      "description": "Knowledge compounding \u2014 durable pattern repository with provenance tracking, temporal decay, and semantic retrieval via",
+      "meta": {
+        "version": "0.1.5",
+        "path": "interverse/interknow",
+        "repoUrl": "https://github.com/mistakeknot/interknow"
+      }
+    },
+    {
+      "id": "interknow:compound",
+      "type": "skill",
+      "label": "compound",
+      "description": "Knowledge Compounding (deprecated \u2014 use /clavain:compound)",
+      "meta": {
+        "plugin": "interknow",
+        "path": "interverse/interknow/skills/compound",
+        "repoUrl": "https://github.com/mistakeknot/interknow"
+      }
+    },
+    {
+      "id": "interknow:recall",
+      "type": "skill",
+      "label": "recall",
+      "description": "Knowledge Recall",
+      "meta": {
+        "plugin": "interknow",
+        "path": "interverse/interknow/skills/recall",
+        "repoUrl": "https://github.com/mistakeknot/interknow"
+      }
+    },
+    {
+      "id": "mcp:interknow:qmd",
+      "type": "mcp-server",
+      "label": "qmd",
+      "description": "MCP server for interknow \u2014 provides qmd tools via stdio",
+      "meta": {
+        "plugin": "interknow",
+        "type": "stdio",
+        "command": "${CLAUDE_PLUGIN_ROOT}/scripts/launch-qmd.sh",
+        "repoUrl": "https://github.com/mistakeknot/interknow"
+      }
+    },
+    {
+      "id": "interlab",
+      "type": "plugin",
+      "label": "interlab",
+      "description": "Autonomous experiment loop with mutation provenance tracking \u2014 init, run, log experiments with JSONL persistence, git",
+      "meta": {
+        "version": "0.4.8",
+        "path": "interverse/interlab",
+        "repoUrl": "https://github.com/mistakeknot/interlab"
+      }
+    },
+    {
+      "id": "interlab:autoresearch",
+      "type": "skill",
+      "label": "autoresearch",
+      "description": "Run a continuous optimization loop \u2014 edit code, benchmark, keep or discard, repeat. Use when systematically optimizing a",
+      "meta": {
+        "plugin": "interlab",
+        "path": "interverse/interlab/skills/autoresearch",
+        "repoUrl": "https://github.com/mistakeknot/interlab"
+      }
+    },
+    {
+      "id": "interlab:autoresearch-multi",
+      "type": "skill",
+      "label": "autoresearch-multi",
+      "description": "Multi-campaign optimization \u2014 decompose a broad goal into focused campaigns, dispatch via parallel subagents, synthesize",
+      "meta": {
+        "plugin": "interlab",
+        "path": "interverse/interlab/skills/autoresearch-multi",
+        "repoUrl": "https://github.com/mistakeknot/interlab"
+      }
+    },
+    {
+      "id": "mcp:interlab:interlab",
+      "type": "mcp-server",
+      "label": "interlab",
+      "description": "MCP server for interlab \u2014 provides interlab tools via stdio",
+      "meta": {
+        "plugin": "interlab",
+        "type": "stdio",
+        "command": "${CLAUDE_PLUGIN_ROOT}/bin/launch-mcp.sh",
+        "repoUrl": "https://github.com/mistakeknot/interlab"
+      }
+    },
+    {
+      "id": "interlearn",
+      "type": "plugin",
+      "label": "interlearn",
+      "description": "Cross-repo institutional knowledge index \u2014 indexes solution docs across the Interverse monorepo, enables unified search",
+      "meta": {
+        "version": "0.1.0",
+        "path": "interverse/interlearn",
+        "repoUrl": "https://github.com/mistakeknot/interlearn"
+      }
+    },
+    {
+      "id": "interlearn:interlearn",
+      "type": "skill",
+      "label": "interlearn",
+      "description": "Cross-repo institutional knowledge \u2014 index solution docs, search across all modules, and audit reflect coverage for",
+      "meta": {
+        "plugin": "interlearn",
+        "path": "interverse/interlearn/skills/interlearn",
+        "repoUrl": "https://github.com/mistakeknot/interlearn"
+      }
+    },
+    {
+      "id": "hook:SessionEnd",
+      "type": "hook-event",
+      "label": "SessionEnd",
+      "description": "Fires when a session ends \u2014 persist state, sync data, clean up resources",
+      "meta": {
+        "docsUrl": "https://docs.anthropic.com/en/docs/claude-code/hooks"
+      }
+    },
+    {
+      "id": "interleave",
+      "type": "plugin",
+      "label": "interleave",
+      "description": "Deterministic Skeleton with LLM Islands \u2014 token-efficient document generation via template-then-fill.",
+      "meta": {
+        "version": "0.1.2",
+        "path": "interverse/interleave",
+        "repoUrl": "https://github.com/mistakeknot/interleave"
+      }
+    },
+    {
+      "id": "interleave:interleave",
+      "type": "skill",
+      "label": "interleave",
+      "description": "Template-driven document generation \u2014 deterministic skeleton with LLM-filled islands",
+      "meta": {
+        "plugin": "interleave",
+        "path": "interverse/interleave/skills/interleave",
+        "repoUrl": "https://github.com/mistakeknot/interleave"
+      }
+    },
+    {
+      "id": "interlens",
+      "type": "plugin",
+      "label": "interlens",
+      "description": "288 FLUX cognitive lenses for structured thinking \u2014 MCP server with lens search, thinking mode workflows, belief",
+      "meta": {
+        "version": "2.2.5",
+        "path": "interverse/interlens",
+        "repoUrl": "https://github.com/mistakeknot/interlens"
+      }
+    },
+    {
+      "id": "mcp:interlens:interlens",
+      "type": "mcp-server",
+      "label": "interlens",
+      "description": "MCP server for interlens \u2014 provides interlens tools via stdio",
+      "meta": {
+        "plugin": "interlens",
+        "type": "stdio",
+        "command": "bash",
+        "repoUrl": "https://github.com/mistakeknot/interlens"
+      }
+    },
+    {
+      "id": "interline",
+      "type": "plugin",
+      "label": "interline",
+      "description": "Dynamic statusline for Claude Code \u2014 shows workflow phase, bead context, and Codex dispatch state. Integrates with",
+      "meta": {
+        "version": "0.2.17",
+        "path": "interverse/interline",
+        "repoUrl": "https://github.com/mistakeknot/interline",
+        "commandCount": 2
+      }
+    },
+    {
+      "id": "interlock",
+      "type": "plugin",
+      "label": "interlock",
+      "description": "MCP server for intermute file reservation and agent coordination. 12 tools: reserve, release, conflict check, messaging",
+      "meta": {
+        "version": "0.2.18",
+        "path": "interverse/interlock",
+        "repoUrl": "https://github.com/mistakeknot/interlock",
+        "commandCount": 4
+      }
+    },
+    {
+      "id": "interlock:conflict-recovery",
+      "type": "skill",
+      "label": "conflict-recovery",
+      "description": "A file edit is blocked because another agent holds a reservation \u2014 guides recovery from check status through escalation",
+      "meta": {
+        "plugin": "interlock",
+        "path": "interverse/interlock/skills/conflict-recovery",
+        "repoUrl": "https://github.com/mistakeknot/interlock"
+      }
+    },
+    {
+      "id": "interlock:coordination-protocol",
+      "type": "skill",
+      "label": "coordination-protocol",
+      "description": "Multiple agents are editing the same repository \u2014 guides the reserve-work-release workflow to prevent file conflicts and",
+      "meta": {
+        "plugin": "interlock",
+        "path": "interverse/interlock/skills/coordination-protocol",
+        "repoUrl": "https://github.com/mistakeknot/interlock"
+      }
+    },
+    {
+      "id": "mcp:interlock:interlock",
+      "type": "mcp-server",
+      "label": "interlock",
+      "description": "MCP server for interlock \u2014 provides interlock tools via stdio",
+      "meta": {
+        "plugin": "interlock",
+        "type": "stdio",
+        "command": "${CLAUDE_PLUGIN_ROOT}/bin/launch-mcp.sh",
+        "repoUrl": "https://github.com/mistakeknot/interlock"
+      }
+    },
+    {
+      "id": "hook:PreToolUse",
+      "type": "hook-event",
+      "label": "PreToolUse",
+      "description": "Fires before a tool executes \u2014 validate, intercept, or modify tool calls",
+      "meta": {
+        "docsUrl": "https://docs.anthropic.com/en/docs/claude-code/hooks"
+      }
+    },
+    {
+      "id": "hook:SubagentStop",
+      "type": "hook-event",
+      "label": "SubagentStop",
+      "description": "Hook event: SubagentStop",
+      "meta": {
+        "docsUrl": "https://docs.anthropic.com/en/docs/claude-code/hooks"
+      }
+    },
+    {
+      "id": "interloop",
+      "type": "plugin",
+      "label": "interloop",
+      "description": "Proof-oriented agent loops for multi-project solo-lab work.",
+      "meta": {
+        "version": "0.1.1",
+        "path": "interverse/interloop",
+        "repoUrl": "https://github.com/mistakeknot/interloop"
+      }
+    },
+    {
+      "id": "interloop:project-loops",
+      "type": "skill",
+      "label": "project-loops",
+      "description": "Selects, adapts, runs, and drafts proof-oriented AI agent loops for multi-project solo-lab work. Use when the user asks",
+      "meta": {
+        "plugin": "interloop",
+        "path": "interverse/interloop/skills/project-loops",
+        "repoUrl": "https://github.com/mistakeknot/interloop"
+      }
+    },
+    {
+      "id": "interlore",
+      "type": "plugin",
+      "label": "interlore",
+      "description": "Philosophy observer \u2014 detects latent design patterns and philosophy drift from decision artifacts, proposes",
+      "meta": {
+        "version": "0.1.0",
+        "path": "interverse/interlore",
+        "repoUrl": "https://github.com/mistakeknot/interlore",
+        "commandCount": 3
+      }
+    },
+    {
+      "id": "interlore:observe",
+      "type": "skill",
+      "label": "observe",
+      "description": "Scan decision artifacts for latent design patterns and philosophy drift. Write structured proposals to",
+      "meta": {
+        "plugin": "interlore",
+        "path": "interverse/interlore/skills/observe",
+        "repoUrl": "https://github.com/mistakeknot/interlore"
+      }
+    },
+    {
+      "id": "intermap",
+      "type": "plugin",
+      "label": "intermap",
+      "description": "Project-level code mapping: project registry, call graphs, architecture analysis, agent overlay, cross-project",
+      "meta": {
+        "version": "0.1.7",
+        "path": "interverse/intermap",
+        "repoUrl": "https://github.com/mistakeknot/intermap"
+      }
+    },
+    {
+      "id": "intermap:intermap",
+      "type": "skill",
+      "label": "intermap",
+      "description": "Show project map with detected projects, branches, languages, and active agents",
+      "meta": {
+        "plugin": "intermap",
+        "path": "interverse/intermap/skills",
+        "repoUrl": "https://github.com/mistakeknot/intermap"
+      }
+    },
+    {
+      "id": "mcp:intermap:intermap",
+      "type": "mcp-server",
+      "label": "intermap",
+      "description": "MCP server for intermap \u2014 provides intermap tools via stdio",
+      "meta": {
+        "plugin": "intermap",
+        "type": "stdio",
+        "command": "${CLAUDE_PLUGIN_ROOT}/bin/launch-mcp.sh",
+        "repoUrl": "https://github.com/mistakeknot/intermap"
+      }
+    },
+    {
+      "id": "intermem",
+      "type": "plugin",
+      "label": "intermem",
+      "description": "Memory synthesis \u2014 graduates stable auto-memory facts to AGENTS.md/CLAUDE.md",
+      "meta": {
+        "version": "0.2.4",
+        "path": "interverse/intermem",
+        "repoUrl": "https://github.com/mistakeknot/intermem"
+      }
+    },
+    {
+      "id": "intermem:memory-synthesis",
+      "type": "skill",
+      "label": "memory-synthesis",
+      "description": "Memory Synthesis",
+      "meta": {
+        "plugin": "intermem",
+        "path": "interverse/intermem/skills/synthesize",
+        "repoUrl": "https://github.com/mistakeknot/intermem"
+      }
+    },
+    {
+      "id": "intermem:memory-tidy",
+      "type": "skill",
+      "label": "memory-tidy",
+      "description": "Tidy memory files \u2014 extract oversized sections, detect stale counts",
+      "meta": {
+        "plugin": "intermem",
+        "path": "interverse/intermem/skills/tidy",
+        "repoUrl": "https://github.com/mistakeknot/intermem"
+      }
+    },
+    {
+      "id": "intermix",
+      "type": "plugin",
+      "label": "intermix",
+      "description": "Cross-repo matrix evaluation harness \u2014 run Skaffen against unfamiliar codebases, classify outcomes, track failure",
+      "meta": {
+        "version": "0.1.11",
+        "path": "interverse/intermix",
+        "repoUrl": "https://github.com/mistakeknot/intermix"
+      }
+    },
+    {
+      "id": "intermix:evaluate",
+      "type": "skill",
+      "label": "evaluate",
+      "description": "Run a cross-repo matrix evaluation of Skaffen using intermix tools",
+      "meta": {
+        "plugin": "intermix",
+        "path": "interverse/intermix/skills/evaluate",
+        "repoUrl": "https://github.com/mistakeknot/intermix"
+      }
+    },
+    {
+      "id": "mcp:intermix:intermix",
+      "type": "mcp-server",
+      "label": "intermix",
+      "description": "MCP server for intermix \u2014 provides intermix tools via stdio",
+      "meta": {
+        "plugin": "intermix",
+        "type": "stdio",
+        "command": "${CLAUDE_PLUGIN_ROOT}/bin/launch-mcp.sh",
+        "repoUrl": "https://github.com/mistakeknot/intermix"
+      }
+    },
+    {
+      "id": "intermonk",
+      "type": "plugin",
+      "label": "intermonk",
+      "description": "Hegelian dialectic reasoning \u2014 Electric Monk subagents for structured contradiction analysis and synthesis",
+      "meta": {
+        "version": "0.1.2",
+        "path": "interverse/intermonk",
+        "repoUrl": "https://github.com/mistakeknot/intermonk"
+      }
+    },
+    {
+      "id": "intermonk:dialectic",
+      "type": "skill",
+      "label": "dialectic",
+      "description": "Hegelian dialectic reasoning \u2014 Electric Monk subagents for structured contradiction analysis and synthesis. Use when you",
+      "meta": {
+        "plugin": "intermonk",
+        "path": "interverse/intermonk/skills/dialectic",
+        "repoUrl": "https://github.com/mistakeknot/intermonk"
+      }
+    },
+    {
+      "id": "intermux",
+      "type": "plugin",
+      "label": "intermux",
+      "description": "Agent activity visibility -- tmux monitoring, activity feeds, health detection. Enriches intermute with live context.",
+      "meta": {
+        "version": "0.1.8",
+        "path": "interverse/intermux",
+        "repoUrl": "https://github.com/mistakeknot/intermux"
+      }
+    },
+    {
+      "id": "intermux:agents",
+      "type": "skill",
+      "label": "agents",
+      "description": "Show a live dashboard of all agent tmux sessions \u2014 status, activity, health warnings. Not for context pressure (use",
+      "meta": {
+        "plugin": "intermux",
+        "path": "interverse/intermux/skills/agents",
+        "repoUrl": "https://github.com/mistakeknot/intermux"
+      }
+    },
+    {
+      "id": "mcp:intermux:intermux",
+      "type": "mcp-server",
+      "label": "intermux",
+      "description": "MCP server for intermux \u2014 provides intermux tools via stdio",
+      "meta": {
+        "plugin": "intermux",
+        "type": "stdio",
+        "command": "${CLAUDE_PLUGIN_ROOT}/bin/launch-mcp.sh",
+        "repoUrl": "https://github.com/mistakeknot/intermux"
+      }
+    },
+    {
+      "id": "intername",
+      "type": "plugin",
+      "label": "intername",
+      "description": "Agent and agency naming for legible orchestration \u2014 memorable, deterministic identities across all surfaces.",
+      "meta": {
+        "version": "0.1.2",
+        "path": "interverse/intername",
+        "repoUrl": "https://github.com/mistakeknot/intername",
+        "commandCount": 2
+      }
+    },
+    {
+      "id": "internext",
+      "type": "plugin",
+      "label": "internext",
+      "description": "Work prioritization and next-task analysis for Claude Code \u2014 tradeoff-aware recommendations from project state.",
+      "meta": {
+        "version": "0.1.5",
+        "path": "interverse/internext",
+        "repoUrl": "https://github.com/mistakeknot/internext"
+      }
+    },
+    {
+      "id": "internext:next-work",
+      "type": "skill",
+      "label": "next-work",
+      "description": "Analyze project state and recommend what to work on next \u2014 surfaces tradeoffs between options, scores by",
+      "meta": {
+        "plugin": "internext",
+        "path": "interverse/internext/skills/next-work",
+        "repoUrl": "https://github.com/mistakeknot/internext"
+      }
+    },
+    {
+      "id": "interpath",
+      "type": "plugin",
+      "label": "interpath",
+      "description": "Product artifact generator \u2014 roadmaps, PRDs, vision docs, changelogs, CUJs, and status reports from beads, brainstorms",
+      "meta": {
+        "version": "0.3.3",
+        "path": "interverse/interpath",
+        "repoUrl": "https://github.com/mistakeknot/interpath",
+        "commandCount": 8
+      }
+    },
+    {
+      "id": "interpath:artifact-gen",
+      "type": "skill",
+      "label": "artifact-gen",
+      "description": "Generate product artifacts (roadmaps, PRDs, vision, changelogs, status) from beads, brainstorms, and project context",
+      "meta": {
+        "plugin": "interpath",
+        "path": "interverse/interpath/skills/artifact-gen",
+        "repoUrl": "https://github.com/mistakeknot/interpath"
+      }
+    },
+    {
+      "id": "interpeer",
+      "type": "plugin",
+      "label": "interpeer",
+      "description": "Cross-AI peer review \u2014 quick (Claude\u2194Codex), deep (Oracle), council (multi-model), mine (disagreement extraction).",
+      "meta": {
+        "version": "0.1.1",
+        "path": "interverse/interpeer",
+        "repoUrl": "https://github.com/mistakeknot/interpeer",
+        "commandCount": 1
+      }
+    },
+    {
+      "id": "interpeer:interpeer-engine",
+      "type": "skill",
+      "label": "interpeer-engine",
+      "description": "Invoked from /interpeer command \u2014 runs the model-diversity layer (Claude\u2194Codex quick mode, Oracle deep mode",
+      "meta": {
+        "plugin": "interpeer",
+        "path": "interverse/interpeer/skills/interpeer",
+        "repoUrl": "https://github.com/mistakeknot/interpeer"
+      }
+    },
+    {
+      "id": "interphase",
+      "type": "plugin",
+      "label": "interphase",
+      "description": "Phase tracking, gate validation, and work discovery for the Beads issue tracker. Companion plugin for Clavain \u2014 adds",
+      "meta": {
+        "version": "0.3.19",
+        "path": "interverse/interphase",
+        "repoUrl": "https://github.com/mistakeknot/interphase"
+      }
+    },
+    {
+      "id": "interphase:beads-workflow",
+      "type": "skill",
+      "label": "beads-workflow",
+      "description": "Tracking work across sessions with Beads issue tracking \u2014 guides the bd CLI workflow for creating, managing, and closing",
+      "meta": {
+        "plugin": "interphase",
+        "path": "interverse/interphase/skills/beads-workflow",
+        "repoUrl": "https://github.com/mistakeknot/interphase"
+      }
+    },
+    {
+      "id": "interplug",
+      "type": "plugin",
+      "label": "interplug",
+      "description": "Plugin development toolkit \u2014 lifecycle management, structure validation, and troubleshooting for Claude Code plugins",
+      "meta": {
+        "version": "0.1.5",
+        "path": "interverse/interplug",
+        "repoUrl": "https://github.com/mistakeknot/interplug"
+      }
+    },
+    {
+      "id": "interplug:create-plugin",
+      "type": "skill",
+      "label": "create-plugin",
+      "description": "Full plugin lifecycle \u2014 create, structure, test, and release Claude Code plugins. For skill/command authoring",
+      "meta": {
+        "plugin": "interplug",
+        "path": "interverse/interplug/skills/plugin",
+        "repoUrl": "https://github.com/mistakeknot/interplug"
+      }
+    },
+    {
+      "id": "interplug:validate",
+      "type": "skill",
+      "label": "validate",
+      "description": "Verifying a plugin is correctly structured before testing or publishing \u2014 checks plugin.json schema, directory layout",
+      "meta": {
+        "plugin": "interplug",
+        "path": "interverse/interplug/skills/validate",
+        "repoUrl": "https://github.com/mistakeknot/interplug"
+      }
+    },
+    {
+      "id": "interplug:troubleshoot",
+      "type": "skill",
+      "label": "troubleshoot",
+      "description": "A Claude Code plugin is not working \u2014 plugin not loading, skill not triggering, command not appearing, MCP server not",
+      "meta": {
+        "plugin": "interplug",
+        "path": "interverse/interplug/skills/troubleshoot",
+        "repoUrl": "https://github.com/mistakeknot/interplug"
+      }
+    },
+    {
+      "id": "interpub",
+      "type": "plugin",
+      "label": "interpub",
+      "description": "Safe plugin publishing \u2014 bumps all version locations, validates sync, commits and pushes with confirmation.",
+      "meta": {
+        "version": "0.1.9",
+        "path": "interverse/interpub",
+        "repoUrl": "https://github.com/mistakeknot/interpub",
+        "commandCount": 2
+      }
+    },
+    {
+      "id": "interpulse",
+      "type": "plugin",
+      "label": "interpulse",
+      "description": "Session context monitoring \u2014 pressure tracking, token estimation, threshold warnings",
+      "meta": {
+        "version": "0.1.8",
+        "path": "interverse/interpulse",
+        "repoUrl": "https://github.com/mistakeknot/interpulse"
+      }
+    },
+    {
+      "id": "interpulse:pressure",
+      "type": "skill",
+      "label": "pressure",
+      "description": "Show current session context pressure dashboard \u2014 token usage, call count, threshold warnings. Not for code quality (use",
+      "meta": {
+        "plugin": "interpulse",
+        "path": "interverse/interpulse/skills/pressure",
+        "repoUrl": "https://github.com/mistakeknot/interpulse"
+      }
+    },
+    {
+      "id": "interrank",
+      "type": "plugin",
+      "label": "interrank",
+      "description": "Snapshot-backed model/benchmark ranking MCP server for AgMoDB",
+      "meta": {
+        "version": "0.3.1",
+        "path": "interverse/interrank",
+        "repoUrl": "https://github.com/mistakeknot/interrank"
+      }
+    },
+    {
+      "id": "mcp:interrank:interrank",
+      "type": "mcp-server",
+      "label": "interrank",
+      "description": "MCP server for interrank \u2014 provides interrank tools via stdio",
+      "meta": {
+        "plugin": "interrank",
+        "type": "stdio",
+        "command": "bash",
+        "repoUrl": "https://github.com/mistakeknot/interrank"
+      }
+    },
+    {
+      "id": "interscribe",
+      "type": "plugin",
+      "label": "interscribe",
+      "description": "Documentation quality toolkit \u2014 enforces CLAUDE.md/AGENTS.md boundaries, applies progressive disclosure, deduplicates",
+      "meta": {
+        "version": "0.1.2",
+        "path": "interverse/interscribe",
+        "repoUrl": "https://github.com/mistakeknot/interscribe"
+      }
+    },
+    {
+      "id": "interscribe:interscribe",
+      "type": "skill",
+      "label": "interscribe",
+      "description": "Documentation quality toolkit \u2014 audit doc health, refactor for progressive disclosure, consolidate duplicates. Enforces",
+      "meta": {
+        "plugin": "interscribe",
+        "path": "interverse/interscribe/skills/interscribe",
+        "repoUrl": "https://github.com/mistakeknot/interscribe"
+      }
+    },
+    {
+      "id": "intersearch",
+      "type": "plugin",
+      "label": "intersearch",
+      "description": "Shared embedding and search infrastructure for the Interverse ecosystem \u2014 sentence-transformer embeddings, persistent",
+      "meta": {
+        "version": "0.2.2",
+        "path": "interverse/intersearch",
+        "repoUrl": "https://github.com/mistakeknot/intersearch"
+      }
+    },
+    {
+      "id": "intersearch:session-search",
+      "type": "skill",
+      "label": "session-search",
+      "description": "Search past agent sessions, view timelines, find sessions by file, export transcripts, and analyze token/tool/model",
+      "meta": {
+        "plugin": "intersearch",
+        "path": "interverse/intersearch/skills/session-search",
+        "repoUrl": "https://github.com/mistakeknot/intersearch"
+      }
+    },
+    {
+      "id": "mcp:intersearch:intersearch",
+      "type": "mcp-server",
+      "label": "intersearch",
+      "description": "MCP server for intersearch \u2014 provides intersearch tools via stdio",
+      "meta": {
+        "plugin": "intersearch",
+        "command": "uv",
+        "repoUrl": "https://github.com/mistakeknot/intersearch"
+      }
+    },
+    {
+      "id": "interseed",
+      "type": "plugin",
+      "label": "interseed",
+      "description": "Idea garden: capture, refine, and graduate ideas from rough seeds to actionable plans.",
+      "meta": {
+        "version": "0.1.0",
+        "path": "interverse/interseed",
+        "repoUrl": "https://github.com/mistakeknot/interseed"
+      }
+    },
+    {
+      "id": "mcp:interseed:interseed",
+      "type": "mcp-server",
+      "label": "interseed",
+      "description": "MCP server for interseed \u2014 provides interseed tools via stdio",
+      "meta": {
+        "plugin": "interseed",
+        "type": "stdio",
+        "command": "${CLAUDE_PLUGIN_ROOT}/bin/launch-mcp.sh",
+        "repoUrl": "https://github.com/mistakeknot/interseed"
+      }
+    },
+    {
+      "id": "intership",
+      "type": "plugin",
+      "label": "intership",
+      "description": "Culture ship names as Claude Code spinner verbs. Because why would you settle for 'Thinking...' when you could have",
+      "meta": {
+        "version": "0.3.5",
+        "path": "interverse/intership",
+        "repoUrl": "https://github.com/mistakeknot/intership",
+        "commandCount": 1
+      }
+    },
+    {
+      "id": "intersight",
+      "type": "plugin",
+      "label": "intersight",
+      "description": "Automated UI/UX design analysis \u2014 extracts W3C DTCG tokens, component inventory, and layout analysis from any URL.",
+      "meta": {
+        "version": "0.1.5",
+        "path": "interverse/intersight",
+        "repoUrl": "https://github.com/mistakeknot/intersight"
+      }
+    },
+    {
+      "id": "intersight:design-analyze",
+      "type": "skill",
+      "label": "design-analyze",
+      "description": "Analyze a website's design system \u2014 extracts W3C DTCG tokens, component inventory, and layout analysis",
+      "meta": {
+        "plugin": "intersight",
+        "path": "interverse/intersight/skills/analyze",
+        "repoUrl": "https://github.com/mistakeknot/intersight"
+      }
+    },
+    {
+      "id": "interskill",
+      "type": "plugin",
+      "label": "interskill",
+      "description": "Skill authoring toolkit \u2014 unified skill creation, TDD-adapted testing, and audit. Consolidated from interdev's",
+      "meta": {
+        "version": "0.1.3",
+        "path": "interverse/interskill",
+        "repoUrl": "https://github.com/mistakeknot/interskill"
+      }
+    },
+    {
+      "id": "interskill:skill",
+      "type": "skill",
+      "label": "skill",
+      "description": "Expert guidance for creating Claude Code skills and slash commands \u2014 SKILL.md authoring, frontmatter, TDD pressure",
+      "meta": {
+        "plugin": "interskill",
+        "path": "interverse/interskill/skills/skill",
+        "repoUrl": "https://github.com/mistakeknot/interskill"
+      }
+    },
+    {
+      "id": "interskill:audit",
+      "type": "skill",
+      "label": "audit",
+      "description": "Audit an existing skill against best practices \u2014 checks structure, frontmatter, invocation control, description quality",
+      "meta": {
+        "plugin": "interskill",
+        "path": "interverse/interskill/skills/audit",
+        "repoUrl": "https://github.com/mistakeknot/interskill"
+      }
+    },
+    {
+      "id": "interslack",
+      "type": "plugin",
+      "label": "interslack",
+      "description": "Slack integration for Claude Code \u2014 send messages, read channels, test integrations.",
+      "meta": {
+        "version": "0.1.0",
+        "path": "interverse/interslack",
+        "repoUrl": "https://github.com/mistakeknot/interslack"
+      }
+    },
+    {
+      "id": "interslack:slack-messaging",
+      "type": "skill",
+      "label": "slack-messaging",
+      "description": "Asked to send or read Slack messages, check Slack channels, test Slack integrations, or interact with a Slack workspace",
+      "meta": {
+        "plugin": "interslack",
+        "path": "interverse/interslack/skills/slack-messaging",
+        "repoUrl": "https://github.com/mistakeknot/interslack"
+      }
+    },
+    {
+      "id": "interspect",
+      "type": "plugin",
+      "label": "interspect",
+      "description": "Agent and skill performance profiler and routing optimizer. Collects evidence about flux-drive agent accuracy and skill",
+      "meta": {
+        "version": "0.1.23",
+        "path": "interverse/interspect",
+        "repoUrl": "https://github.com/mistakeknot/interspect"
+      }
+    },
+    {
+      "id": "interstat",
+      "type": "plugin",
+      "label": "interstat",
+      "description": "Token efficiency benchmarking, session analytics, and API-equivalent cost analysis for agent workflows",
+      "meta": {
+        "version": "0.3.1",
+        "path": "interverse/interstat",
+        "repoUrl": "https://github.com/mistakeknot/interstat"
+      }
+    },
+    {
+      "id": "interstat:interstat-analyze",
+      "type": "skill",
+      "label": "interstat-analyze",
+      "description": "Parse conversation JSONL files and backfill token counts into SQLite",
+      "meta": {
+        "plugin": "interstat",
+        "path": "interverse/interstat/skills/analyze",
+        "repoUrl": "https://github.com/mistakeknot/interstat"
+      }
+    },
+    {
+      "id": "interstat:interstat-report",
+      "type": "skill",
+      "label": "interstat-report",
+      "description": "Show token efficiency analysis and decision gate verdict",
+      "meta": {
+        "plugin": "interstat",
+        "path": "interverse/interstat/skills/report",
+        "repoUrl": "https://github.com/mistakeknot/interstat"
+      }
+    },
+    {
+      "id": "interstat:interstat-status",
+      "type": "skill",
+      "label": "interstat-status",
+      "description": "Show collection progress and pending parse status",
+      "meta": {
+        "plugin": "interstat",
+        "path": "interverse/interstat/skills/status",
+        "repoUrl": "https://github.com/mistakeknot/interstat"
+      }
+    },
+    {
+      "id": "interstat:interstat-cost",
+      "type": "skill",
+      "label": "interstat-cost",
+      "description": "Show API-equivalent cost analysis with model-specific pricing and subscription leverage",
+      "meta": {
+        "plugin": "interstat",
+        "path": "interverse/interstat/skills/cost",
+        "repoUrl": "https://github.com/mistakeknot/interstat"
+      }
+    },
+    {
+      "id": "hook:PostToolUseFailure",
+      "type": "hook-event",
+      "label": "PostToolUseFailure",
+      "description": "Hook event: PostToolUseFailure",
+      "meta": {
+        "docsUrl": "https://docs.anthropic.com/en/docs/claude-code/hooks"
+      }
+    },
+    {
+      "id": "intersynth",
+      "type": "plugin",
+      "label": "intersynth",
+      "description": "Multi-agent synthesis engine \u2014 collects findings from parallel review/research agents, deduplicates, writes verdicts",
+      "meta": {
+        "version": "0.1.13",
+        "path": "interverse/intersynth",
+        "repoUrl": "https://github.com/mistakeknot/intersynth"
+      }
+    },
+    {
+      "id": "intersynth:agent:synthesize-review",
+      "type": "agent",
+      "label": "synthesize-review",
+      "description": "Synthesis agent for multi-agent code reviews \u2014 reads agent output files, validates structure, deduplicates findings",
+      "meta": {
+        "plugin": "intersynth",
+        "path": "./agents/synthesize-review.md",
+        "repoUrl": "https://github.com/mistakeknot/intersynth"
+      }
+    },
+    {
+      "id": "intersynth:agent:synthesize-research",
+      "type": "agent",
+      "label": "synthesize-research",
+      "description": "Synthesis agent for multi-agent research \u2014 reads research agent output files, merges findings with source attribution",
+      "meta": {
+        "plugin": "intersynth",
+        "path": "./agents/synthesize-research.md",
+        "repoUrl": "https://github.com/mistakeknot/intersynth"
+      }
+    },
+    {
+      "id": "intersynth:agent:synthesize-documents",
+      "type": "agent",
+      "label": "synthesize-documents",
+      "description": "'Synthesizes multiple related documents (compound, reflect, research) into categorized docs/solutions/ entries.'",
+      "meta": {
+        "plugin": "intersynth",
+        "path": "./agents/synthesize-documents.md",
+        "repoUrl": "https://github.com/mistakeknot/intersynth"
+      }
+    },
+    {
+      "id": "intertest",
+      "type": "plugin",
+      "label": "intertest",
+      "description": "Engineering quality disciplines \u2014 systematic debugging, test-driven development, and verification gates.",
+      "meta": {
+        "version": "0.1.3",
+        "path": "interverse/intertest",
+        "repoUrl": "https://github.com/mistakeknot/intertest"
+      }
+    },
+    {
+      "id": "intertest:systematic-debugging",
+      "type": "skill",
+      "label": "systematic-debugging",
+      "description": "Encountering any bug, test failure, or unexpected behavior, before proposing fixes",
+      "meta": {
+        "plugin": "intertest",
+        "path": "interverse/intertest/skills/systematic-debugging",
+        "repoUrl": "https://github.com/mistakeknot/intertest"
+      }
+    },
+    {
+      "id": "intertest:test-driven-development",
+      "type": "skill",
+      "label": "test-driven-development",
+      "description": "Implementing any feature or bugfix, before writing implementation code",
+      "meta": {
+        "plugin": "intertest",
+        "path": "interverse/intertest/skills/test-driven-development",
+        "repoUrl": "https://github.com/mistakeknot/intertest"
+      }
+    },
+    {
+      "id": "intertest:verification-before-completion",
+      "type": "skill",
+      "label": "verification-before-completion",
+      "description": "About to claim work is complete, fixed, or passing, or before committing/creating PRs \u2014 requires running verification",
+      "meta": {
+        "plugin": "intertest",
+        "path": "interverse/intertest/skills/verification-before-completion",
+        "repoUrl": "https://github.com/mistakeknot/intertest"
+      }
+    },
+    {
+      "id": "intertrace",
+      "type": "plugin",
+      "label": "intertrace",
+      "description": "Cross-module integration gap tracer \u2014 traces data flows from shipped features to find unverified consumer edges.",
+      "meta": {
+        "version": "0.1.2",
+        "path": "interverse/intertrace",
+        "repoUrl": "https://github.com/mistakeknot/intertrace"
+      }
+    },
+    {
+      "id": "intertrace:intertrace",
+      "type": "skill",
+      "label": "intertrace",
+      "description": "Cross-module integration gap tracer. Given a bead ID, traces data flows from changed files to find unverified consumer",
+      "meta": {
+        "plugin": "intertrace",
+        "path": "interverse/intertrace/skills/intertrace",
+        "repoUrl": "https://github.com/mistakeknot/intertrace"
+      }
+    },
+    {
+      "id": "intertrace:agent:fd-integration",
+      "type": "agent",
+      "label": "fd-integration",
+      "description": "Flux-drive Integration reviewer \u2014 evaluates cross-module data flow completeness, event consumer registration, contract",
+      "meta": {
+        "plugin": "intertrace",
+        "path": "./agents/review/fd-integration.md",
+        "repoUrl": "https://github.com/mistakeknot/intertrace"
+      }
+    },
+    {
+      "id": "intertrack",
+      "type": "plugin",
+      "label": "intertrack",
+      "description": "Feature-level success metric tracking for Demarch",
+      "meta": {
+        "version": "0.1.4",
+        "path": "interverse/intertrack",
+        "repoUrl": "https://github.com/mistakeknot/intertrack"
+      }
+    },
+    {
+      "id": "intertrack:feature-report",
+      "type": "skill",
+      "label": "feature-report",
+      "description": "Detailed metric analysis for a specific feature or all features.",
+      "meta": {
+        "plugin": "intertrack",
+        "path": "interverse/intertrack/skills/report",
+        "repoUrl": "https://github.com/mistakeknot/intertrack"
+      }
+    },
+    {
+      "id": "intertrack:metrics",
+      "type": "skill",
+      "label": "metrics",
+      "description": "Show the current state of all tracked feature metrics \u2014 per-feature success rates, targets, baselines. Not for context",
+      "meta": {
+        "plugin": "intertrack",
+        "path": "interverse/intertrack/skills/metrics",
+        "repoUrl": "https://github.com/mistakeknot/intertrack"
+      }
+    },
+    {
+      "id": "intertree",
+      "type": "plugin",
+      "label": "intertree",
+      "description": "Project hierarchy management \u2014 filesystem discovery, parent-child relationships, tagging, and layout orchestration",
+      "meta": {
+        "version": "0.1.2",
+        "path": "interverse/intertree",
+        "repoUrl": "https://github.com/mistakeknot/intertree"
+      }
+    },
+    {
+      "id": "intertree:tree",
+      "type": "skill",
+      "label": "tree",
+      "description": "Visualize project hierarchy \u2014 filesystem tree, parent-child relationships, signal analysis. For full interactive project",
+      "meta": {
+        "plugin": "intertree",
+        "path": "interverse/intertree/skills/tree",
+        "repoUrl": "https://github.com/mistakeknot/intertree"
+      }
+    },
+    {
+      "id": "intertrust",
+      "type": "plugin",
+      "label": "intertrust",
+      "description": "Agent trust scoring \u2014 reputation tracking, severity-weighted decay, and suppression candidates.",
+      "meta": {
+        "version": "0.1.3",
+        "path": "interverse/intertrust",
+        "repoUrl": "https://github.com/mistakeknot/intertrust",
+        "commandCount": 1
+      }
+    },
+    {
+      "id": "intervoice",
+      "type": "plugin",
+      "label": "intervoice",
+      "description": "[DEPRECATED \u2014 use intervox] Generate and edit prose in your voice from a global multi-register profile. Replaced by",
+      "meta": {
+        "version": "0.1.1",
+        "path": "interverse/intervoice",
+        "repoUrl": "https://github.com/mistakeknot/intervoice",
+        "commandCount": 1
+      }
+    },
+    {
+      "id": "intervoice:apply",
+      "type": "skill",
+      "label": "apply",
+      "description": "Rewrite a file or text in the user's voice using the right register. Use on \"apply my voice\", \"rewrite in my style\"",
+      "meta": {
+        "plugin": "intervoice",
+        "path": "interverse/intervoice/skills/apply",
+        "repoUrl": "https://github.com/mistakeknot/intervoice"
+      }
+    },
+    {
+      "id": "intervoice:compare",
+      "type": "skill",
+      "label": "compare",
+      "description": "Score how well a piece of text matches the user's voice and list specific deviations. Use on \"does this sound like me?\"",
+      "meta": {
+        "plugin": "intervoice",
+        "path": "interverse/intervoice/skills/compare",
+        "repoUrl": "https://github.com/mistakeknot/intervoice"
+      }
+    },
+    {
+      "id": "intervoice:analyze",
+      "type": "skill",
+      "label": "analyze",
+      "description": "Read writing samples and synthesize or update a register in the user's voice profile. Use on \"learn my voice from",
+      "meta": {
+        "plugin": "intervoice",
+        "path": "interverse/intervoice/skills/analyze",
+        "repoUrl": "https://github.com/mistakeknot/intervoice"
+      }
+    },
+    {
+      "id": "intervoice:optimize",
+      "type": "skill",
+      "label": "optimize",
+      "description": "Tighten the voice profile's prose so it costs fewer tokens to load without losing any rules. Use on \"shrink my voice",
+      "meta": {
+        "plugin": "intervoice",
+        "path": "interverse/intervoice/skills/optimize",
+        "repoUrl": "https://github.com/mistakeknot/intervoice"
+      }
+    },
+    {
+      "id": "intervoice:agent:voice-analyzer",
+      "type": "agent",
+      "label": "voice-analyzer",
+      "description": "Deep literary-analysis agent that characterizes authorial voice from writing samples. Use from the analyze skill when a",
+      "meta": {
+        "plugin": "intervoice",
+        "path": "./agents/voice-analyzer.md",
+        "repoUrl": "https://github.com/mistakeknot/intervoice"
+      }
+    },
+    {
+      "id": "intervox",
+      "type": "plugin",
+      "label": "intervox",
+      "description": "Voice engine with a closed loop: generate and edit prose in your voice, then verify it against your measured",
+      "meta": {
+        "version": "0.2.0",
+        "path": "interverse/intervox",
+        "repoUrl": "https://github.com/mistakeknot/intervox",
+        "commandCount": 1
+      }
+    },
+    {
+      "id": "intervox:apply",
+      "type": "skill",
+      "label": "apply",
+      "description": "Closed-loop rewrite in the user's voice. Use on \"apply my voice\", \"rewrite in my style\", \"make this sound like me\"",
+      "meta": {
+        "plugin": "intervox",
+        "path": "interverse/intervox/skills/apply",
+        "repoUrl": "https://github.com/mistakeknot/intervox"
+      }
+    },
+    {
+      "id": "intervox:lint",
+      "type": "skill",
+      "label": "lint",
+      "description": "Score text against the user's voice fingerprint \u2014 18 LLMism/voice features with concrete revision hints. Use on \"lint",
+      "meta": {
+        "plugin": "intervox",
+        "path": "interverse/intervox/skills/lint",
+        "repoUrl": "https://github.com/mistakeknot/intervox"
+      }
+    },
+    {
+      "id": "intervox:fingerprint",
+      "type": "skill",
+      "label": "fingerprint",
+      "description": "Compute or refresh the user's stylometric baseline from their corpus. Use on \"fingerprint my writing\", \"rebuild my",
+      "meta": {
+        "plugin": "intervox",
+        "path": "interverse/intervox/skills/fingerprint",
+        "repoUrl": "https://github.com/mistakeknot/intervox"
+      }
+    },
+    {
+      "id": "intervox:ingest",
+      "type": "skill",
+      "label": "ingest",
+      "description": "Add writing samples to the user's voice corpus with provenance and AI-contamination screening. Use on \"ingest these",
+      "meta": {
+        "plugin": "intervox",
+        "path": "interverse/intervox/skills/ingest",
+        "repoUrl": "https://github.com/mistakeknot/intervox"
+      }
+    },
+    {
+      "id": "intervox:analyze",
+      "type": "skill",
+      "label": "analyze",
+      "description": "Run the voice-analyzer agent over corpus + fingerprint to write or update the prose voice profile. Use on \"analyze my",
+      "meta": {
+        "plugin": "intervox",
+        "path": "interverse/intervox/skills/analyze",
+        "repoUrl": "https://github.com/mistakeknot/intervox"
+      }
+    },
+    {
+      "id": "intervox:compare",
+      "type": "skill",
+      "label": "compare",
+      "description": "Score how closely existing text matches the user's voice, with deviations. Use on \"compare this to my voice\", \"how close",
+      "meta": {
+        "plugin": "intervox",
+        "path": "interverse/intervox/skills/compare",
+        "repoUrl": "https://github.com/mistakeknot/intervox"
+      }
+    },
+    {
+      "id": "intervox:optimize",
+      "type": "skill",
+      "label": "optimize",
+      "description": "Tighten the prose voice profile's token cost without dropping rules. Use on \"optimize my profile\", \"my profile is too",
+      "meta": {
+        "plugin": "intervox",
+        "path": "interverse/intervox/skills/optimize",
+        "repoUrl": "https://github.com/mistakeknot/intervox"
+      }
+    },
+    {
+      "id": "intervox:migrate",
+      "type": "skill",
+      "label": "migrate",
+      "description": "Import predecessor data \u2014 the intervoice global profile and interfluence per-project corpora \u2014 into intervox. Use on",
+      "meta": {
+        "plugin": "intervox",
+        "path": "interverse/intervox/skills/migrate",
+        "repoUrl": "https://github.com/mistakeknot/intervox"
+      }
+    },
+    {
+      "id": "intervox:agent:voice-analyzer",
+      "type": "agent",
+      "label": "voice-analyzer",
+      "description": "Deep analysis agent for generating the voice profile from corpus + fingerprint evidence. Use when analyzing writing",
+      "meta": {
+        "plugin": "intervox",
+        "path": "./agents/voice-analyzer.md",
+        "repoUrl": "https://github.com/mistakeknot/intervox"
+      }
+    },
+    {
+      "id": "interwatch",
+      "type": "plugin",
+      "label": "interwatch",
+      "description": "Doc freshness and correctness monitoring \u2014 auto-discovers watchable docs, detects drift via 17 signal types, scores",
+      "meta": {
+        "version": "0.6.0",
+        "path": "interverse/interwatch",
+        "repoUrl": "https://github.com/mistakeknot/interwatch",
+        "commandCount": 5
+      }
+    },
+    {
+      "id": "interwatch:doc-watch",
+      "type": "skill",
+      "label": "doc-watch",
+      "description": "Detect documentation drift, score confidence, and orchestrate refresh via generator plugins (interpath for product docs",
+      "meta": {
+        "plugin": "interwatch",
+        "path": "interverse/interwatch/skills/doc-watch",
+        "repoUrl": "https://github.com/mistakeknot/interwatch"
+      }
+    },
+    {
+      "id": "tldr-swinton",
+      "type": "plugin",
+      "label": "tldr-swinton",
+      "description": "Adaptive code reconnaissance for LLMs. Forked skills, compact CLI output, semantic search, and MCP tools narrow large or",
+      "meta": {
+        "version": "0.8.1",
+        "path": "interverse/tldr-swinton",
+        "repoUrl": "https://github.com/mistakeknot/tldr-swinton",
+        "commandCount": 6
+      }
+    },
+    {
+      "id": "tldr-swinton:tldrs-session-start",
+      "type": "skill",
+      "label": "tldrs-session-start",
+      "description": "Use for large or unfamiliar codebases, multi-file or diff-heavy changes, call-graph investigation, or reconnaissance",
+      "meta": {
+        "plugin": "tldr-swinton",
+        "path": "interverse/tldr-swinton/.claude-plugin/skills/tldrs-session-start",
+        "repoUrl": "https://github.com/mistakeknot/tldr-swinton"
+      }
+    },
+    {
+      "id": "tldr-swinton:tldrs-map-codebase",
+      "type": "skill",
+      "label": "tldrs-map-codebase",
+      "description": "Asked to understand a codebase's architecture, explore an unfamiliar project, onboard to a new repo, identify which",
+      "meta": {
+        "plugin": "tldr-swinton",
+        "path": "interverse/tldr-swinton/.claude-plugin/skills/tldrs-map-codebase",
+        "repoUrl": "https://github.com/mistakeknot/tldr-swinton"
+      }
+    },
+    {
+      "id": "tldr-swinton:tldrs-interbench-sync",
+      "type": "skill",
+      "label": "tldrs-interbench-sync",
+      "description": "Sync interbench eval coverage with tldrs capabilities. Run when tldrs gains new formats, flags, or commands. Reads the",
+      "meta": {
+        "plugin": "tldr-swinton",
+        "path": "interverse/tldr-swinton/.claude-plugin/skills/tldrs-interbench-sync",
+        "repoUrl": "https://github.com/mistakeknot/tldr-swinton"
+      }
+    },
+    {
+      "id": "tldr-swinton:finding-duplicate-functions",
+      "type": "skill",
+      "label": "finding-duplicate-functions",
+      "description": "Auditing a codebase for semantic duplication - functions that do the same thing but have different names or",
+      "meta": {
+        "plugin": "tldr-swinton",
+        "path": "interverse/tldr-swinton/.claude-plugin/skills/finding-duplicate-functions",
+        "repoUrl": "https://github.com/mistakeknot/tldr-swinton"
+      }
+    },
+    {
+      "id": "mcp:tldr-swinton:tldr-code",
+      "type": "mcp-server",
+      "label": "tldr-code",
+      "description": "MCP server for tldr-swinton \u2014 provides tldr-code tools via stdio",
+      "meta": {
+        "plugin": "tldr-swinton",
+        "type": "stdio",
+        "command": "${CLAUDE_PLUGIN_ROOT}/bin/launch-mcp.sh",
+        "repoUrl": "https://github.com/mistakeknot/tldr-swinton"
+      }
+    },
+    {
+      "id": "tool-time",
+      "type": "plugin",
+      "label": "tool-time",
+      "description": "Tool usage analytics for Claude Code. Tracks tool patterns via hooks, detects inefficiencies, and offers community",
+      "meta": {
+        "version": "0.4.0",
+        "path": "interverse/tool-time",
+        "repoUrl": "https://github.com/mistakeknot/tool-time"
+      }
+    },
+    {
+      "id": "tool-time:tool-time",
+      "type": "skill",
+      "label": "tool-time",
+      "description": "Analyze tool usage patterns and suggest improvements to your workflow",
+      "meta": {
+        "plugin": "tool-time",
+        "path": "interverse/tool-time/skills/tool-time",
+        "repoUrl": "https://github.com/mistakeknot/tool-time"
+      }
+    },
+    {
+      "id": "tool-time:tool-time-codex",
+      "type": "skill",
+      "label": "tool-time-codex",
+      "description": "Analyze tool usage patterns and suggest improvements to your workflow (Codex CLI)",
+      "meta": {
+        "plugin": "tool-time",
+        "path": "interverse/tool-time/skills/tool-time-codex",
+        "repoUrl": "https://github.com/mistakeknot/tool-time"
+      }
+    },
+    {
+      "id": "tuivision",
+      "type": "plugin",
+      "label": "tuivision",
+      "description": "TUI automation and visual testing - Playwright for terminal applications. Spawn, interact with, and screenshot TUI apps.",
+      "meta": {
+        "version": "0.2.2",
+        "path": "interverse/tuivision",
+        "repoUrl": "https://github.com/mistakeknot/tuivision"
+      }
+    },
+    {
+      "id": "tuivision:tui-test",
+      "type": "skill",
+      "label": "tui-test",
+      "description": "Guided TUI automation and visual testing workflow. Use when testing terminal applications, validating TUI layouts, or",
+      "meta": {
+        "plugin": "tuivision",
+        "path": "interverse/tuivision/skills/tui-test",
+        "repoUrl": "https://github.com/mistakeknot/tuivision"
+      }
+    },
+    {
+      "id": "mcp:tuivision:tuivision",
+      "type": "mcp-server",
+      "label": "tuivision",
+      "description": "MCP server for tuivision \u2014 provides tuivision tools via stdio",
+      "meta": {
+        "plugin": "tuivision",
+        "type": "stdio",
+        "command": "bash",
+        "repoUrl": "https://github.com/mistakeknot/tuivision"
+      }
+    },
+    {
+      "id": "clavain",
+      "type": "hub",
+      "label": "clavain",
+      "description": "Self-improving agent rig: codifies product and engineering discipline into composable workflows from brainstorm to ship",
+      "meta": {
+        "version": "0.6.284",
+        "path": "os/clavain",
+        "repoUrl": "https://github.com/mistakeknot/Clavain",
+        "commandCount": 57
+      }
+    },
+    {
+      "id": "clavain:code-review-discipline",
+      "type": "skill",
+      "label": "code-review-discipline",
+      "description": "Requesting or receiving code review \u2014 dispatch reviewers, handle feedback rigorously, avoid performative agreement.",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/code-review-discipline",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:dispatching-parallel-agents",
+      "type": "skill",
+      "label": "dispatching-parallel-agents",
+      "description": "Use for 2+ independent tasks with no shared state or sequential dependency.",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/dispatching-parallel-agents",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:engineering-docs",
+      "type": "skill",
+      "label": "engineering-docs",
+      "description": "Capturing a solved problem as categorized documentation with YAML frontmatter for fast lookup",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/engineering-docs",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:executing-plans",
+      "type": "skill",
+      "label": "executing-plans",
+      "description": "Execute a written implementation plan in a separate session with review checkpoints.",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/executing-plans",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:file-todos",
+      "type": "skill",
+      "label": "file-todos",
+      "description": "Managing the file-based todo tracking system in the todos/ directory. It provides workflows for creating todos, managing",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/file-todos",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:galiana",
+      "type": "skill",
+      "label": "galiana",
+      "description": "Show discipline analytics \u2014 defect escape rate, override rate, cost metrics, and agent scorecard",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/galiana",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:interserve-engine",
+      "type": "skill",
+      "label": "interserve-engine",
+      "description": "Invoked from /clavain:interserve \u2014 dispatches tasks to Codex CLI agents (megaprompt or parallel), with debate triggers",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/interserve-engine",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:landing-a-change",
+      "type": "skill",
+      "label": "landing-a-change",
+      "description": "Implementation is complete and tests pass \u2014 verify, document, and land on trunk.",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/landing-a-change",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:lane",
+      "type": "skill",
+      "label": "lane",
+      "description": "Manage thematic work lanes \u2014 discover, create, tag beads, show velocity and starvation scores",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/lane",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:project-onboard",
+      "type": "skill",
+      "label": "project-onboard",
+      "description": "Use to set up any Sylveste project (new or existing) \u2014 introspects, creates repo, scaffolds",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/project-onboard",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:refactor-safely",
+      "type": "skill",
+      "label": "refactor-safely",
+      "description": "Use for significant refactoring \u2014 duplication detection, characterization tests, staged execution, simplicity review.",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/refactor-safely",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:remontoire",
+      "type": "skill",
+      "label": "remontoire",
+      "description": "Operating the Remontoire portfolio agency - inspect status, run shadow or proposal cycles, make an explicit approval",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/remontoire",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:subagent-driven-development",
+      "type": "skill",
+      "label": "subagent-driven-development",
+      "description": "Executing implementation plans with independent tasks in the current session",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/subagent-driven-development",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:upstream-sync-engine",
+      "type": "skill",
+      "label": "upstream-sync-engine",
+      "description": "Invoked from /clavain:upstream-sync \u2014 checks beads/oracle/superpowers/compound for updates, generates upgrade checklist",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/upstream-sync-engine",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:using-clavain",
+      "type": "skill",
+      "label": "using-clavain",
+      "description": "Use at start of any conversation \u2014 how to find/use skills, agents, commands. Requires Skill invocation before ANY",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/using-clavain",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:ship",
+      "type": "skill",
+      "label": "ship",
+      "description": "Work is done and you need to commit, push, close beads, and sync in one shot. The quick session-close ceremony.",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/ship",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:using-tmux-for-interactive-commands",
+      "type": "skill",
+      "label": "using-tmux-for-interactive-commands",
+      "description": "Use for interactive CLI tools (vim, git rebase -i, REPLs) that need a real terminal \u2014 drives tmux detached sessions via",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/using-tmux-for-interactive-commands",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:writing-plans",
+      "type": "skill",
+      "label": "writing-plans",
+      "description": "You have a spec or requirements for a multi-step task, before touching code",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/writing-plans",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:interop-with-gsd",
+      "type": "skill",
+      "label": "interop-with-gsd",
+      "description": "If gsd-plugin is not installed, this skill is informational only. Use when the user mentions /gsd:* commands, references",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/interop-with-gsd",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:interop-with-superpowers",
+      "type": "skill",
+      "label": "interop-with-superpowers",
+      "description": "If superpowers is not installed, this skill is informational only. Use when the user mentions /superpowers:* commands or",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/interop-with-superpowers",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:plan-reviewer",
+      "type": "skill",
+      "label": "plan-reviewer",
+      "description": "A major project step has been completed and needs to be reviewed against the original plan and coding standards.",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/plan-reviewer",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:data-migration-expert",
+      "type": "skill",
+      "label": "data-migration-expert",
+      "description": "PRs involve data migrations, backfills, or production data transformations \u2014 ID mappings, column renames, enum",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/data-migration-expert",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:bug-reproduction-validator",
+      "type": "skill",
+      "label": "bug-reproduction-validator",
+      "description": "You receive a bug report or issue that needs verification \u2014 systematically reproduces and validates reported behavior to",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/bug-reproduction-validator",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:codex-delegate",
+      "type": "skill",
+      "label": "codex-delegate",
+      "description": "Use proactively for well-scoped implementation, exploration, search, test generation, and code review tasks with clear",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/codex-delegate",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:pr-comment-resolver",
+      "type": "skill",
+      "label": "pr-comment-resolver",
+      "description": "PR review comments need to be resolved with code changes \u2014 implements the requested changes and reports clearly on each",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/pr-comment-resolver",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:ui-polish",
+      "type": "skill",
+      "label": "ui-polish",
+      "description": "The user provides visual feedback about a web or TUI interface \u2014 iterates on UI refinements (tooltips, labels, layouts",
+      "meta": {
+        "plugin": "clavain",
+        "path": "os/clavain/skills/ui-polish",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:agent:data-migration-expert",
+      "type": "agent",
+      "label": "data-migration-expert",
+      "description": "Validates data migrations, backfills, and production data transformations against reality. Use when PRs involve ID",
+      "meta": {
+        "plugin": "clavain",
+        "path": "./agents/review/data-migration-expert.md",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:agent:plan-reviewer",
+      "type": "agent",
+      "label": "plan-reviewer",
+      "description": "Use this agent when a major project step has been completed and needs to be reviewed against the original plan and",
+      "meta": {
+        "plugin": "clavain",
+        "path": "./agents/review/plan-reviewer.md",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:agent:bug-reproduction-validator",
+      "type": "agent",
+      "label": "bug-reproduction-validator",
+      "description": "Systematically reproduces and validates bug reports to confirm whether reported behavior is an actual bug. Use when you",
+      "meta": {
+        "plugin": "clavain",
+        "path": "./agents/workflow/bug-reproduction-validator.md",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:agent:codex-delegate",
+      "type": "agent",
+      "label": "codex-delegate",
+      "description": "Delegates well-scoped tasks to Codex CLI for cost-efficient execution. Use proactively for implementation, exploration",
+      "meta": {
+        "plugin": "clavain",
+        "path": "./agents/workflow/codex-delegate.md",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:agent:pr-comment-resolver",
+      "type": "agent",
+      "label": "pr-comment-resolver",
+      "description": "Addresses PR review comments by implementing requested changes and reporting resolutions. Use when code review feedback",
+      "meta": {
+        "plugin": "clavain",
+        "path": "./agents/workflow/pr-comment-resolver.md",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "clavain:agent:ui-polish",
+      "type": "agent",
+      "label": "ui-polish",
+      "description": "Iterates on UI refinements \u2014 tooltips, labels, layouts, mobile fixes, spacing, chart styling. Takes a screenshot or URL",
+      "meta": {
+        "plugin": "clavain",
+        "path": "./agents/workflow/ui-polish.md",
+        "repoUrl": "https://github.com/mistakeknot/Clavain"
+      }
+    },
+    {
+      "id": "intercore",
+      "type": "kernel",
+      "label": "Intercore",
+      "description": "Kernel \u2014 phases, gates, runs, dispatches, state machine",
+      "meta": {
+        "path": "core/intercore",
+        "repoUrl": "https://github.com/mistakeknot/intercore"
+      }
+    },
+    {
+      "id": "intermute-service",
+      "type": "service",
+      "label": "Intermute",
+      "description": "Multi-agent coordination service (Go)",
+      "meta": {
+        "path": "core/intermute",
+        "repoUrl": "https://github.com/mistakeknot/intermute"
+      }
+    },
+    {
+      "id": "interbase-sdk",
+      "type": "sdk",
+      "label": "Interbase",
+      "description": "Shared integration SDK for dual-mode plugins",
+      "meta": {
+        "path": "sdk/interbase",
+        "repoUrl": "https://github.com/mistakeknot/interbase"
+      }
+    },
+    {
+      "id": "autarch",
+      "type": "tui",
+      "label": "Autarch",
+      "description": "TUI frontend (external)",
+      "meta": {
+        "repoUrl": "https://github.com/mistakeknot/Autarch"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "interverse",
+      "target": "sylveste",
+      "type": "part-of"
+    },
+    {
+      "source": "cujgel",
+      "target": "cujgel:cujgel-engine",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intercache",
+      "target": "mcp:intercache:intercache",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "intercheck",
+      "target": "intercheck:quality",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intercheck",
+      "target": "hook:PostToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "intercraft",
+      "target": "intercraft:agent-native-architecture",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intercraft",
+      "target": "intercraft:agent:agent-native-reviewer",
+      "type": "provides-agent"
+    },
+    {
+      "source": "intercut",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interdeep",
+      "target": "interdeep:deep-research",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interdeep",
+      "target": "interdeep:agent:research-planner",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interdeep",
+      "target": "interdeep:agent:source-evaluator",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interdeep",
+      "target": "interdeep:agent:report-compiler",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interdeep",
+      "target": "mcp:interdeep:interdeep",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interdev",
+      "target": "interdev:mcp-cli",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interdev",
+      "target": "interdev:working-with-claude-code",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interdoc",
+      "target": "interdoc:interdoc-engine",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interfer",
+      "target": "mcp:interfer:interfer",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interfluence",
+      "target": "interfluence:voice-analyze",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interfluence",
+      "target": "interfluence:apply",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interfluence",
+      "target": "interfluence:compare",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interfluence",
+      "target": "interfluence:ingest",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interfluence",
+      "target": "interfluence:optimize",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interfluence",
+      "target": "interfluence:refine",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interfluence",
+      "target": "interfluence:agent:voice-analyzer",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interfluence",
+      "target": "mcp:interfluence:interfluence",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:flux-engine",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:flux-review-engine",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:flux-melange-engine",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:best-practices-researcher",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:framework-docs-researcher",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:git-history-analyzer",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:learnings-researcher",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:repo-research-analyst",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-architecture",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-correctness",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-decisions",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-game-design",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-people",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-perception",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-performance",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-quality",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-resilience",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-safety",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-systems",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "interflux:agent:fd-user-product",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interflux",
+      "target": "mcp:interflux:exa",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interflux",
+      "target": "mcp:interflux:openrouter-dispatch",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interflux",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interflux",
+      "target": "clavain",
+      "type": "companion-of"
+    },
+    {
+      "source": "interform",
+      "target": "interform:distinctive-design",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interhelm",
+      "target": "interhelm:runtime-diagnostics",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interhelm",
+      "target": "interhelm:smoke-test-design",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interhelm",
+      "target": "interhelm:cuj-verification",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interhelm",
+      "target": "interhelm:diagnostic-maturation",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interhelm",
+      "target": "interhelm:agent:runtime-reviewer",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interhelm",
+      "target": "hook:PostToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interject",
+      "target": "interject:discover",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interject",
+      "target": "interject:inbox",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interject",
+      "target": "interject:profile",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interject",
+      "target": "interject:scan",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interject",
+      "target": "interject:interject-status",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interject",
+      "target": "mcp:interject:interject",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interject",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interkasten",
+      "target": "interkasten:onboard",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interkasten",
+      "target": "interkasten:interkasten-doctor",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interkasten",
+      "target": "interkasten:webhook-setup",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interkasten",
+      "target": "mcp:interkasten:interkasten",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interkasten",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interkasten",
+      "target": "hook:Stop",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interknow",
+      "target": "interknow:compound",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interknow",
+      "target": "interknow:recall",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interknow",
+      "target": "mcp:interknow:qmd",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interknow",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interlab",
+      "target": "interlab:autoresearch",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interlab",
+      "target": "interlab:autoresearch-multi",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interlab",
+      "target": "mcp:interlab:interlab",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interlab",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interlearn",
+      "target": "interlearn:interlearn",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interlearn",
+      "target": "hook:SessionEnd",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interleave",
+      "target": "interleave:interleave",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interlens",
+      "target": "mcp:interlens:interlens",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interline",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interlock",
+      "target": "interlock:conflict-recovery",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interlock",
+      "target": "interlock:coordination-protocol",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interlock",
+      "target": "mcp:interlock:interlock",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interlock",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interlock",
+      "target": "hook:PreToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interlock",
+      "target": "hook:Stop",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interlock",
+      "target": "hook:SubagentStop",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interlock",
+      "target": "clavain",
+      "type": "companion-of"
+    },
+    {
+      "source": "interloop",
+      "target": "interloop:project-loops",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interlore",
+      "target": "interlore:observe",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intermap",
+      "target": "intermap:intermap",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intermap",
+      "target": "mcp:intermap:intermap",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "intermem",
+      "target": "intermem:memory-synthesis",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intermem",
+      "target": "intermem:memory-tidy",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intermem",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "intermix",
+      "target": "intermix:evaluate",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intermix",
+      "target": "mcp:intermix:intermix",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "intermonk",
+      "target": "intermonk:dialectic",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intermux",
+      "target": "intermux:agents",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intermux",
+      "target": "mcp:intermux:intermux",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "intermux",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "internext",
+      "target": "internext:next-work",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interpath",
+      "target": "interpath:artifact-gen",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interpath",
+      "target": "clavain",
+      "type": "companion-of"
+    },
+    {
+      "source": "interpeer",
+      "target": "interpeer:interpeer-engine",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interphase",
+      "target": "interphase:beads-workflow",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interphase",
+      "target": "hook:PostToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interphase",
+      "target": "hook:SessionEnd",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interphase",
+      "target": "clavain",
+      "type": "companion-of"
+    },
+    {
+      "source": "interplug",
+      "target": "interplug:create-plugin",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interplug",
+      "target": "interplug:validate",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interplug",
+      "target": "interplug:troubleshoot",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interpulse",
+      "target": "interpulse:pressure",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interpulse",
+      "target": "hook:PostToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interrank",
+      "target": "mcp:interrank:interrank",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interscribe",
+      "target": "interscribe:interscribe",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intersearch",
+      "target": "intersearch:session-search",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intersearch",
+      "target": "mcp:intersearch:intersearch",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "interseed",
+      "target": "mcp:interseed:interseed",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "intership",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "intersight",
+      "target": "intersight:design-analyze",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interskill",
+      "target": "interskill:skill",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interskill",
+      "target": "interskill:audit",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interslack",
+      "target": "interslack:slack-messaging",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interspect",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interspect",
+      "target": "hook:PostToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interspect",
+      "target": "hook:Stop",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interspect",
+      "target": "clavain",
+      "type": "companion-of"
+    },
+    {
+      "source": "interstat",
+      "target": "interstat:interstat-analyze",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interstat",
+      "target": "interstat:interstat-report",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interstat",
+      "target": "interstat:interstat-status",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interstat",
+      "target": "interstat:interstat-cost",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interstat",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interstat",
+      "target": "hook:PostToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interstat",
+      "target": "hook:PostToolUseFailure",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interstat",
+      "target": "hook:SessionEnd",
+      "type": "fires-hook"
+    },
+    {
+      "source": "intersynth",
+      "target": "intersynth:agent:synthesize-review",
+      "type": "provides-agent"
+    },
+    {
+      "source": "intersynth",
+      "target": "intersynth:agent:synthesize-research",
+      "type": "provides-agent"
+    },
+    {
+      "source": "intersynth",
+      "target": "intersynth:agent:synthesize-documents",
+      "type": "provides-agent"
+    },
+    {
+      "source": "intersynth",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "intertest",
+      "target": "intertest:systematic-debugging",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intertest",
+      "target": "intertest:test-driven-development",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intertest",
+      "target": "intertest:verification-before-completion",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intertrace",
+      "target": "intertrace:intertrace",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intertrace",
+      "target": "intertrace:agent:fd-integration",
+      "type": "provides-agent"
+    },
+    {
+      "source": "intertrack",
+      "target": "intertrack:feature-report",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intertrack",
+      "target": "intertrack:metrics",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intertrack",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "intertree",
+      "target": "intertree:tree",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervoice",
+      "target": "intervoice:apply",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervoice",
+      "target": "intervoice:compare",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervoice",
+      "target": "intervoice:analyze",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervoice",
+      "target": "intervoice:optimize",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervoice",
+      "target": "intervoice:agent:voice-analyzer",
+      "type": "provides-agent"
+    },
+    {
+      "source": "intervox",
+      "target": "intervox:apply",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervox",
+      "target": "intervox:lint",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervox",
+      "target": "intervox:fingerprint",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervox",
+      "target": "intervox:ingest",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervox",
+      "target": "intervox:analyze",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervox",
+      "target": "intervox:compare",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervox",
+      "target": "intervox:optimize",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervox",
+      "target": "intervox:migrate",
+      "type": "provides-skill"
+    },
+    {
+      "source": "intervox",
+      "target": "intervox:agent:voice-analyzer",
+      "type": "provides-agent"
+    },
+    {
+      "source": "interwatch",
+      "target": "interwatch:doc-watch",
+      "type": "provides-skill"
+    },
+    {
+      "source": "interwatch",
+      "target": "hook:PreToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "interwatch",
+      "target": "clavain",
+      "type": "companion-of"
+    },
+    {
+      "source": "tldr-swinton",
+      "target": "tldr-swinton:tldrs-session-start",
+      "type": "provides-skill"
+    },
+    {
+      "source": "tldr-swinton",
+      "target": "tldr-swinton:tldrs-map-codebase",
+      "type": "provides-skill"
+    },
+    {
+      "source": "tldr-swinton",
+      "target": "tldr-swinton:tldrs-interbench-sync",
+      "type": "provides-skill"
+    },
+    {
+      "source": "tldr-swinton",
+      "target": "tldr-swinton:finding-duplicate-functions",
+      "type": "provides-skill"
+    },
+    {
+      "source": "tldr-swinton",
+      "target": "mcp:tldr-swinton:tldr-code",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "tool-time",
+      "target": "tool-time:tool-time",
+      "type": "provides-skill"
+    },
+    {
+      "source": "tool-time",
+      "target": "tool-time:tool-time-codex",
+      "type": "provides-skill"
+    },
+    {
+      "source": "tool-time",
+      "target": "hook:PreToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "tool-time",
+      "target": "hook:PostToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "tool-time",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "tool-time",
+      "target": "hook:SessionEnd",
+      "type": "fires-hook"
+    },
+    {
+      "source": "tuivision",
+      "target": "tuivision:tui-test",
+      "type": "provides-skill"
+    },
+    {
+      "source": "tuivision",
+      "target": "mcp:tuivision:tuivision",
+      "type": "provides-mcp"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:code-review-discipline",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:dispatching-parallel-agents",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:engineering-docs",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:executing-plans",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:file-todos",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:galiana",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:interserve-engine",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:landing-a-change",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:lane",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:project-onboard",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:refactor-safely",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:remontoire",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:subagent-driven-development",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:upstream-sync-engine",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:using-clavain",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:ship",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:using-tmux-for-interactive-commands",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:writing-plans",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:interop-with-gsd",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:interop-with-superpowers",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:plan-reviewer",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:data-migration-expert",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:bug-reproduction-validator",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:codex-delegate",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:pr-comment-resolver",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:ui-polish",
+      "type": "provides-skill"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:agent:data-migration-expert",
+      "type": "provides-agent"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:agent:plan-reviewer",
+      "type": "provides-agent"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:agent:bug-reproduction-validator",
+      "type": "provides-agent"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:agent:codex-delegate",
+      "type": "provides-agent"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:agent:pr-comment-resolver",
+      "type": "provides-agent"
+    },
+    {
+      "source": "clavain",
+      "target": "clavain:agent:ui-polish",
+      "type": "provides-agent"
+    },
+    {
+      "source": "clavain",
+      "target": "hook:SessionStart",
+      "type": "fires-hook"
+    },
+    {
+      "source": "clavain",
+      "target": "hook:PreToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "clavain",
+      "target": "hook:PostToolUse",
+      "type": "fires-hook"
+    },
+    {
+      "source": "clavain",
+      "target": "hook:Stop",
+      "type": "fires-hook"
+    },
+    {
+      "source": "clavain",
+      "target": "hook:SessionEnd",
+      "type": "fires-hook"
+    },
+    {
+      "source": "intercore",
+      "target": "sylveste",
+      "type": "part-of"
+    },
+    {
+      "source": "intermute-service",
+      "target": "sylveste",
+      "type": "part-of"
+    },
+    {
+      "source": "interbase-sdk",
+      "target": "sylveste",
+      "type": "part-of"
+    },
+    {
+      "source": "clavain",
+      "target": "sylveste",
+      "type": "part-of"
+    },
+    {
+      "source": "clavain",
+      "target": "intercore",
+      "type": "depends-on"
+    },
+    {
+      "source": "cujgel",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intercache",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intercheck",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intercraft",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intercut",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interdeep",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interdev",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interdoc",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interfer",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interfluence",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interflux",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interform",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interhelm",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interject",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interkasten",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interknow",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interlab",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interlearn",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interleave",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interlens",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interline",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interlock",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interloop",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interlore",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intermap",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intermem",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intermix",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intermonk",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intermux",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intername",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "internext",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interpath",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interpeer",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interphase",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interplug",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interpub",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interpulse",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interrank",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interscribe",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intersearch",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interseed",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intership",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intersight",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interskill",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interslack",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interspect",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interstat",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intersynth",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intertest",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intertrace",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intertrack",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intertree",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intertrust",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intervoice",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intervox",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "interwatch",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "tldr-swinton",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "tool-time",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "tuivision",
+      "target": "interverse",
+      "type": "part-of"
+    },
+    {
+      "source": "intercheck",
+      "target": "interstat",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.3,
+        "domains": [
+          "analytics-observability",
+          "analytics-quality-stack"
+        ]
+      }
+    },
+    {
+      "source": "intercheck",
+      "target": "tool-time",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.3,
+        "domains": [
+          "analytics-observability",
+          "analytics-quality-stack"
+        ]
+      }
+    },
+    {
+      "source": "intercraft",
+      "target": "interform",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.1,
+        "domains": [
+          "quality-review",
+          "design-product"
+        ]
+      }
+    },
+    {
+      "source": "intercraft",
+      "target": "tuivision",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.1,
+        "domains": [
+          "quality-review",
+          "design-product"
+        ]
+      }
+    },
+    {
+      "source": "interdoc",
+      "target": "interkasten",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 0.9,
+        "domains": [
+          "doc-lifecycle-stack"
+        ]
+      }
+    },
+    {
+      "source": "interdoc",
+      "target": "intermem",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 0.9,
+        "domains": [
+          "doc-lifecycle-stack"
+        ]
+      }
+    },
+    {
+      "source": "interdoc",
+      "target": "interpath",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 0.9,
+        "domains": [
+          "doc-lifecycle-stack"
+        ]
+      }
+    },
+    {
+      "source": "interdoc",
+      "target": "interwatch",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 0.9,
+        "domains": [
+          "doc-lifecycle-stack"
+        ]
+      }
+    },
+    {
+      "source": "interflux",
+      "target": "interject",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 1.9,
+        "domains": [
+          "discovery-research",
+          "discovery-context-stack"
+        ]
+      }
+    },
+    {
+      "source": "interflux",
+      "target": "interlens",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.3,
+        "domains": [
+          "quality-review",
+          "discovery-research"
+        ]
+      }
+    },
+    {
+      "source": "interflux",
+      "target": "intermap",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 0.8,
+        "domains": [
+          "discovery-context-stack"
+        ]
+      }
+    },
+    {
+      "source": "interflux",
+      "target": "intersearch",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 1.9,
+        "domains": [
+          "discovery-research",
+          "discovery-context-stack"
+        ]
+      }
+    },
+    {
+      "source": "interflux",
+      "target": "intersynth",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.3,
+        "domains": [
+          "quality-review",
+          "discovery-research"
+        ]
+      }
+    },
+    {
+      "source": "interflux",
+      "target": "tldr-swinton",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 1.9,
+        "domains": [
+          "discovery-research",
+          "discovery-context-stack"
+        ]
+      }
+    },
+    {
+      "source": "interform",
+      "target": "tuivision",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.1,
+        "domains": [
+          "quality-review",
+          "design-product"
+        ]
+      }
+    },
+    {
+      "source": "interject",
+      "target": "interlearn",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.2,
+        "domains": [
+          "docs-artifacts",
+          "discovery-research"
+        ]
+      }
+    },
+    {
+      "source": "interject",
+      "target": "intermap",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 0.8,
+        "domains": [
+          "discovery-context-stack"
+        ]
+      }
+    },
+    {
+      "source": "interject",
+      "target": "intersearch",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 1.9,
+        "domains": [
+          "discovery-research",
+          "discovery-context-stack"
+        ]
+      }
+    },
+    {
+      "source": "interject",
+      "target": "tldr-swinton",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 1.9,
+        "domains": [
+          "discovery-research",
+          "discovery-context-stack"
+        ]
+      }
+    },
+    {
+      "source": "interkasten",
+      "target": "intermem",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2,
+        "domains": [
+          "docs-artifacts",
+          "doc-lifecycle-stack"
+        ]
+      }
+    },
+    {
+      "source": "interkasten",
+      "target": "interpath",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2,
+        "domains": [
+          "docs-artifacts",
+          "doc-lifecycle-stack"
+        ]
+      }
+    },
+    {
+      "source": "interkasten",
+      "target": "interwatch",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2,
+        "domains": [
+          "docs-artifacts",
+          "doc-lifecycle-stack"
+        ]
+      }
+    },
+    {
+      "source": "interlens",
+      "target": "intersynth",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.3,
+        "domains": [
+          "quality-review",
+          "discovery-research"
+        ]
+      }
+    },
+    {
+      "source": "interline",
+      "target": "interwatch",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.2,
+        "domains": [
+          "analytics-observability",
+          "coordination-dispatch"
+        ]
+      }
+    },
+    {
+      "source": "interline",
+      "target": "intercore",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.3,
+        "domains": [
+          "phase-gates",
+          "coordination-dispatch"
+        ]
+      }
+    },
+    {
+      "source": "interlore",
+      "target": "interpath",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2,
+        "domains": [
+          "docs-artifacts",
+          "design-product"
+        ]
+      }
+    },
+    {
+      "source": "interlore",
+      "target": "clavain",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2,
+        "domains": [
+          "docs-artifacts",
+          "design-product"
+        ]
+      }
+    },
+    {
+      "source": "intermap",
+      "target": "intersearch",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 0.8,
+        "domains": [
+          "discovery-context-stack"
+        ]
+      }
+    },
+    {
+      "source": "intermap",
+      "target": "tldr-swinton",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 0.8,
+        "domains": [
+          "discovery-context-stack"
+        ]
+      }
+    },
+    {
+      "source": "intermem",
+      "target": "interpath",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2,
+        "domains": [
+          "docs-artifacts",
+          "doc-lifecycle-stack"
+        ]
+      }
+    },
+    {
+      "source": "intermem",
+      "target": "interwatch",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2,
+        "domains": [
+          "docs-artifacts",
+          "doc-lifecycle-stack"
+        ]
+      }
+    },
+    {
+      "source": "interpath",
+      "target": "interwatch",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2,
+        "domains": [
+          "docs-artifacts",
+          "doc-lifecycle-stack"
+        ]
+      }
+    },
+    {
+      "source": "interpath",
+      "target": "clavain",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2,
+        "domains": [
+          "docs-artifacts",
+          "design-product"
+        ]
+      }
+    },
+    {
+      "source": "interphase",
+      "target": "clavain",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 1.4,
+        "domains": [
+          "phase-gate-control"
+        ]
+      }
+    },
+    {
+      "source": "interphase",
+      "target": "intercore",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.7,
+        "domains": [
+          "phase-gates",
+          "phase-gate-control"
+        ]
+      }
+    },
+    {
+      "source": "intersearch",
+      "target": "tldr-swinton",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 1.9,
+        "domains": [
+          "discovery-research",
+          "discovery-context-stack"
+        ]
+      }
+    },
+    {
+      "source": "interstat",
+      "target": "tool-time",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 2.3,
+        "domains": [
+          "analytics-observability",
+          "analytics-quality-stack"
+        ]
+      }
+    },
+    {
+      "source": "clavain",
+      "target": "intercore",
+      "type": "overlaps-with",
+      "meta": {
+        "score": 1.4,
+        "domains": [
+          "phase-gate-control"
+        ]
+      }
+    }
+  ],
+  "overlaps": [
+    {
+      "source": "interphase",
+      "sourceLabel": "interphase",
+      "target": "intercore",
+      "targetLabel": "Intercore",
+      "score": 2.7,
+      "domains": [
+        "phase-gates",
+        "phase-gate-control"
+      ]
+    },
+    {
+      "source": "intercheck",
+      "sourceLabel": "intercheck",
+      "target": "interstat",
+      "targetLabel": "interstat",
+      "score": 2.3,
+      "domains": [
+        "analytics-observability",
+        "analytics-quality-stack"
+      ]
+    },
+    {
+      "source": "intercheck",
+      "sourceLabel": "intercheck",
+      "target": "tool-time",
+      "targetLabel": "tool-time",
+      "score": 2.3,
+      "domains": [
+        "analytics-observability",
+        "analytics-quality-stack"
+      ]
+    },
+    {
+      "source": "interflux",
+      "sourceLabel": "interflux",
+      "target": "interlens",
+      "targetLabel": "interlens",
+      "score": 2.3,
+      "domains": [
+        "quality-review",
+        "discovery-research"
+      ]
+    },
+    {
+      "source": "interflux",
+      "sourceLabel": "interflux",
+      "target": "intersynth",
+      "targetLabel": "intersynth",
+      "score": 2.3,
+      "domains": [
+        "quality-review",
+        "discovery-research"
+      ]
+    },
+    {
+      "source": "interlens",
+      "sourceLabel": "interlens",
+      "target": "intersynth",
+      "targetLabel": "intersynth",
+      "score": 2.3,
+      "domains": [
+        "quality-review",
+        "discovery-research"
+      ]
+    },
+    {
+      "source": "interline",
+      "sourceLabel": "interline",
+      "target": "intercore",
+      "targetLabel": "Intercore",
+      "score": 2.3,
+      "domains": [
+        "phase-gates",
+        "coordination-dispatch"
+      ]
+    },
+    {
+      "source": "interstat",
+      "sourceLabel": "interstat",
+      "target": "tool-time",
+      "targetLabel": "tool-time",
+      "score": 2.3,
+      "domains": [
+        "analytics-observability",
+        "analytics-quality-stack"
+      ]
+    },
+    {
+      "source": "interject",
+      "sourceLabel": "interject",
+      "target": "interlearn",
+      "targetLabel": "interlearn",
+      "score": 2.2,
+      "domains": [
+        "docs-artifacts",
+        "discovery-research"
+      ]
+    },
+    {
+      "source": "interline",
+      "sourceLabel": "interline",
+      "target": "interwatch",
+      "targetLabel": "interwatch",
+      "score": 2.2,
+      "domains": [
+        "analytics-observability",
+        "coordination-dispatch"
+      ]
+    },
+    {
+      "source": "intercraft",
+      "sourceLabel": "intercraft",
+      "target": "interform",
+      "targetLabel": "interform",
+      "score": 2.1,
+      "domains": [
+        "quality-review",
+        "design-product"
+      ]
+    },
+    {
+      "source": "intercraft",
+      "sourceLabel": "intercraft",
+      "target": "tuivision",
+      "targetLabel": "tuivision",
+      "score": 2.1,
+      "domains": [
+        "quality-review",
+        "design-product"
+      ]
+    },
+    {
+      "source": "interform",
+      "sourceLabel": "interform",
+      "target": "tuivision",
+      "targetLabel": "tuivision",
+      "score": 2.1,
+      "domains": [
+        "quality-review",
+        "design-product"
+      ]
+    },
+    {
+      "source": "interkasten",
+      "sourceLabel": "interkasten",
+      "target": "intermem",
+      "targetLabel": "intermem",
+      "score": 2,
+      "domains": [
+        "docs-artifacts",
+        "doc-lifecycle-stack"
+      ]
+    },
+    {
+      "source": "interkasten",
+      "sourceLabel": "interkasten",
+      "target": "interpath",
+      "targetLabel": "interpath",
+      "score": 2,
+      "domains": [
+        "docs-artifacts",
+        "doc-lifecycle-stack"
+      ]
+    },
+    {
+      "source": "interkasten",
+      "sourceLabel": "interkasten",
+      "target": "interwatch",
+      "targetLabel": "interwatch",
+      "score": 2,
+      "domains": [
+        "docs-artifacts",
+        "doc-lifecycle-stack"
+      ]
+    },
+    {
+      "source": "interlore",
+      "sourceLabel": "interlore",
+      "target": "interpath",
+      "targetLabel": "interpath",
+      "score": 2,
+      "domains": [
+        "docs-artifacts",
+        "design-product"
+      ]
+    },
+    {
+      "source": "interlore",
+      "sourceLabel": "interlore",
+      "target": "clavain",
+      "targetLabel": "clavain",
+      "score": 2,
+      "domains": [
+        "docs-artifacts",
+        "design-product"
+      ]
+    },
+    {
+      "source": "intermem",
+      "sourceLabel": "intermem",
+      "target": "interpath",
+      "targetLabel": "interpath",
+      "score": 2,
+      "domains": [
+        "docs-artifacts",
+        "doc-lifecycle-stack"
+      ]
+    },
+    {
+      "source": "intermem",
+      "sourceLabel": "intermem",
+      "target": "interwatch",
+      "targetLabel": "interwatch",
+      "score": 2,
+      "domains": [
+        "docs-artifacts",
+        "doc-lifecycle-stack"
+      ]
+    },
+    {
+      "source": "interpath",
+      "sourceLabel": "interpath",
+      "target": "interwatch",
+      "targetLabel": "interwatch",
+      "score": 2,
+      "domains": [
+        "docs-artifacts",
+        "doc-lifecycle-stack"
+      ]
+    },
+    {
+      "source": "interpath",
+      "sourceLabel": "interpath",
+      "target": "clavain",
+      "targetLabel": "clavain",
+      "score": 2,
+      "domains": [
+        "docs-artifacts",
+        "design-product"
+      ]
+    },
+    {
+      "source": "interflux",
+      "sourceLabel": "interflux",
+      "target": "interject",
+      "targetLabel": "interject",
+      "score": 1.9,
+      "domains": [
+        "discovery-research",
+        "discovery-context-stack"
+      ]
+    },
+    {
+      "source": "interflux",
+      "sourceLabel": "interflux",
+      "target": "intersearch",
+      "targetLabel": "intersearch",
+      "score": 1.9,
+      "domains": [
+        "discovery-research",
+        "discovery-context-stack"
+      ]
+    },
+    {
+      "source": "interflux",
+      "sourceLabel": "interflux",
+      "target": "tldr-swinton",
+      "targetLabel": "tldr-swinton",
+      "score": 1.9,
+      "domains": [
+        "discovery-research",
+        "discovery-context-stack"
+      ]
+    },
+    {
+      "source": "interject",
+      "sourceLabel": "interject",
+      "target": "intersearch",
+      "targetLabel": "intersearch",
+      "score": 1.9,
+      "domains": [
+        "discovery-research",
+        "discovery-context-stack"
+      ]
+    },
+    {
+      "source": "interject",
+      "sourceLabel": "interject",
+      "target": "tldr-swinton",
+      "targetLabel": "tldr-swinton",
+      "score": 1.9,
+      "domains": [
+        "discovery-research",
+        "discovery-context-stack"
+      ]
+    },
+    {
+      "source": "intersearch",
+      "sourceLabel": "intersearch",
+      "target": "tldr-swinton",
+      "targetLabel": "tldr-swinton",
+      "score": 1.9,
+      "domains": [
+        "discovery-research",
+        "discovery-context-stack"
+      ]
+    },
+    {
+      "source": "clavain",
+      "sourceLabel": "clavain",
+      "target": "intercore",
+      "targetLabel": "Intercore",
+      "score": 1.4,
+      "domains": [
+        "phase-gate-control"
+      ]
+    },
+    {
+      "source": "interphase",
+      "sourceLabel": "interphase",
+      "target": "clavain",
+      "targetLabel": "clavain",
+      "score": 1.4,
+      "domains": [
+        "phase-gate-control"
+      ]
+    },
+    {
+      "source": "interdoc",
+      "sourceLabel": "interdoc",
+      "target": "interkasten",
+      "targetLabel": "interkasten",
+      "score": 0.9,
+      "domains": [
+        "doc-lifecycle-stack"
+      ]
+    },
+    {
+      "source": "interdoc",
+      "sourceLabel": "interdoc",
+      "target": "intermem",
+      "targetLabel": "intermem",
+      "score": 0.9,
+      "domains": [
+        "doc-lifecycle-stack"
+      ]
+    },
+    {
+      "source": "interdoc",
+      "sourceLabel": "interdoc",
+      "target": "interpath",
+      "targetLabel": "interpath",
+      "score": 0.9,
+      "domains": [
+        "doc-lifecycle-stack"
+      ]
+    },
+    {
+      "source": "interdoc",
+      "sourceLabel": "interdoc",
+      "target": "interwatch",
+      "targetLabel": "interwatch",
+      "score": 0.9,
+      "domains": [
+        "doc-lifecycle-stack"
+      ]
+    },
+    {
+      "source": "interflux",
+      "sourceLabel": "interflux",
+      "target": "intermap",
+      "targetLabel": "intermap",
+      "score": 0.8,
+      "domains": [
+        "discovery-context-stack"
+      ]
+    },
+    {
+      "source": "interject",
+      "sourceLabel": "interject",
+      "target": "intermap",
+      "targetLabel": "intermap",
+      "score": 0.8,
+      "domains": [
+        "discovery-context-stack"
+      ]
+    },
+    {
+      "source": "intermap",
+      "sourceLabel": "intermap",
+      "target": "intersearch",
+      "targetLabel": "intersearch",
+      "score": 0.8,
+      "domains": [
+        "discovery-context-stack"
+      ]
+    },
+    {
+      "source": "intermap",
+      "sourceLabel": "intermap",
+      "target": "tldr-swinton",
+      "targetLabel": "tldr-swinton",
+      "score": 0.8,
+      "domains": [
+        "discovery-context-stack"
+      ]
+    }
+  ]
+}

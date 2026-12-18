@@ -173,7 +173,7 @@ The kernel boundary (L1 cannot be modified by agents) is a trust threshold, not 
 
 Plugins exist in two tiers:
 
-- **Standalone plugins** (default): Fail-open, degrade gracefully without intercore. Value proposition is self-contained. The platform recommends compositions and detects missing companions, but no plugin requires another to function. Examples: interlens, interlock, interkasten, tldr-swinton.
+- **Standalone plugins** (default): Fail-open, degrade gracefully without intercore. Value proposition is self-contained. The platform recommends compositions and detects missing companions, but no plugin requires another to function. Examples: interlens, interlock, tldr-swinton.
 - **Kernel-native plugins**: May require intercore as a hard dependency. These are extensions of kernel subsystems — their value IS the kernel integration. Forcing standalone mode would create parallel stores that diverge, which is worse than the dependency. Examples: interject (discovery inflow), interspect (evidence pipeline), interphase (sprint discovery).
 
 Criteria for kernel-native designation:

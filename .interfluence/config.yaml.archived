@@ -1,3 +1,6 @@
+# Archived under mk-f313.19 (Wave 1 deprecation): interfluence is deprecated and
+# superseded by intervox (future Marain). User voice profiles and corpus metadata
+# in .interfluence/voice-profile.md, corpus-index.yaml, and voices/ are preserved.
 mode: manual
 autoApplyTo:
   - '*.md'

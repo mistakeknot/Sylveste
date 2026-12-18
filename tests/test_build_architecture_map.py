@@ -244,3 +244,30 @@ def test_stale_artifacts_field_excludes_violations(estate):
     doc = json.loads(out)
     assert doc["stale_artifacts"] == []
     assert doc["new_violations"] == [["interflux", "interspect"]]
+
+
+def test_wave1_deprecated_plugins_excluded_and_interject_preserved():
+    """Wave 1 deprecated slate is absent from REF_RE and artefact inputs; interject stays."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("build_architecture_map", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+
+    wave1_deprecated = {
+        "interfluence", "interscout", "intersense", "interseed", "interop", "interboxd",
+        "intercache", "interchart", "interdeploy", "interform", "intername", "interslack",
+        "intertrack", "interkasten", "intertree", "intership", "interfer",
+    }
+    for name in sorted(wave1_deprecated):
+        assert mod.REF_RE.search(name) is None, f"{name} still matched by REF_RE"
+    assert mod.REF_RE.search("interject") is not None
+
+    inputs_path = SCRIPT.parent.parent / "ops" / "generated-artefact-inputs.json"
+    inputs_doc = json.loads(inputs_path.read_text(encoding="utf-8"))
+    for artefact, cfg in inputs_doc["artefacts"].items():
+        items = set(cfg["inputs"])
+        overlap = sorted(wave1_deprecated & items)
+        assert not overlap, f"{artefact} still lists deprecated inputs: {overlap}"
+        assert "interject" in items, f"{artefact} must preserve interject (mk-f313.20 hold)"
