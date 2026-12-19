@@ -117,7 +117,7 @@ All extractors return `ExtractionResult(url, content, title, method, content_len
 The `deep-research` skill defines a 5-phase protocol:
 
 1. **Orient** — research-planner agent decomposes query into sub-queries with source routing.
-2. **Search** — dispatches to interject/interflux for web/academic/community search.
+2. **Search** — dispatches to interflux/intersearch for web/academic/community search.
 3. **Extract** — calls interdeep MCP tools to fetch and clean content from URLs.
 4. **Synthesize** — source-evaluator filters findings, report-compiler assembles the report.
 5. **Persist** — optionally stores report in interknow for future retrieval.
@@ -133,7 +133,6 @@ The `deep-research` skill defines a 5-phase protocol:
 
 | Companion | Integration | Required? |
 |-----------|------------|-----------|
-| interject | Search providers (Exa, arXiv, HN, GitHub) via `interject_search` | recommended |
 | interflux/exa | Web search via `web_search_exa` | optional |
 | interknow | Knowledge storage via `interknow_qmd__search` | optional |
 | interlens | Thinking gap detection via `detect_thinking_gaps` | optional |

@@ -41,8 +41,8 @@ def paths_for(root: Path) -> tuple[Path, Path, Path, Path]:
             root / "ARCHITECTURE.baseline.json")
 
 # Explicit Wave 1 retirement exclusion list (mk-f313 / topology-71-to-15.json).
-# Excludes all 17 active Wave 1 deprecation-slate plugins even when directories
-# remain on disk. Strictly excludes `interject` (held active under mk-f313.20).
+# Excludes all 18 Wave 1 deprecation-slate plugins (including interject under
+# mk-f313.20) even when directories remain on disk.
 WAVE1_RETIRED_PLUGINS: frozenset[str] = frozenset(
     {
         "interboxd",
@@ -52,6 +52,7 @@ WAVE1_RETIRED_PLUGINS: frozenset[str] = frozenset(
         "interfer",
         "interfluence",
         "interform",
+        "interject",
         "interkasten",
         "intername",
         "interop",
@@ -72,7 +73,7 @@ REF_RE = re.compile(
     r"\b("
     r"clavain|interbrowse|intercept|intercheck|intercraft|"
     r"interdeep|interdev|interdoc|interflux|"
-    r"interhelm|interject|interjawn|interknow|interlab|"
+    r"interhelm|interjawn|interknow|interlab|"
     r"interlearn|interleave|interlens|interline|interlock|interlore|intermap|"
     r"intermem|intermix|intermonk|intermux|internext|interpath|"
     r"interpeer|interphase|interplug|interpub|interpulse|interrank|interscribe|"

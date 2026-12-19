@@ -123,7 +123,7 @@ Counts are 30-day, measured 2026-07-25. `chars` is advertisement cost from the c
 ### Cheap enough not to argue about (< 800 chars, keep on)
 
 `intersearch` 768 · `interwatch` 716 · `intersynth` 647 · `interstate` 543 ·
-`interject` 417 · `interstat` 331 · `interdoc` 269 · `interpulse` 191 ·
+`interstat` 331 · `interdoc` 269 · `interpulse` 191 ·
 `interline` 189 · `intercheck` 178 · `internext` 174 · `tool-time` 174 · `interphase` 168 ·
 `interlearn` 139 · `intermem` 114 · `intercut` 101 · `intertrust` 90
 
@@ -193,7 +193,7 @@ Plus the active plugins disabled in the 2026-07-16 doctor cleanup and its 07-20 
 
 `interjawn` stays off specifically because it embeds database credentials.
 
-> **Wave 1 deprecation slate (`mk-f313-reorg-20261218`):** `intercache`, `interchart` (relocated to `scripts/interchart/`), `interdeploy` (superseded by independent CI), `interfer` (Apple Silicon-only; Track B5 shadow config preserved pending `mk-f313.17`), `interfluence` (superseded by `intervox` / `Marain`), `interform`, `interkasten`, `intername`, `interscout`, `interseed`, `intersense`, `intership`, `interslack`, `intertrack`, `intertree`, `interop`, and `interboxd` are removed from active enablement recommendations (`interject` remains held pending its `mk-f313.20` 2-week trial). Dated 2026-07-26/27 audit sections below are preserved as historical logs.
+> **Wave 1 deprecation slate (`mk-f313-reorg-20261218`):** `intercache`, `interchart` (relocated to `scripts/interchart/`), `interdeploy` (superseded by independent CI), `interfer` (Apple Silicon-only; Track B5 shadow config preserved pending `mk-f313.17`), `interfluence` (superseded by `intervox` / `Marain`), `interform`, `interject` (retired under `mk-f313.20`), `interkasten`, `intername`, `interscout`, `interseed`, `intersense`, `intership`, `interslack`, `intertrack`, `intertree`, `interop`, and `interboxd` are removed from active enablement recommendations. Dated 2026-07-26/27 audit sections below are preserved as historical logs.
 
 ### Currently on, but situational
 

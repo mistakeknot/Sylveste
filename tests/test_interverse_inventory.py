@@ -355,7 +355,7 @@ def test_publish_path_runs_inventory_gate_before_version_updates() -> None:
     assert script.index("Interverse inventory drift gate") < script.index('phase "update-files"')
 
 
-def test_profile_overrides_exclude_wave1_deprecated_plugins_and_keep_interject() -> None:
+def test_profile_overrides_exclude_wave1_deprecated_plugins() -> None:
     wave1_deprecated = {
         "interfluence",
         "interscout",
@@ -367,6 +367,7 @@ def test_profile_overrides_exclude_wave1_deprecated_plugins_and_keep_interject()
         "interchart",
         "interdeploy",
         "interform",
+        "interject",
         "intername",
         "interslack",
         "intertrack",
@@ -378,12 +379,12 @@ def test_profile_overrides_exclude_wave1_deprecated_plugins_and_keep_interject()
     assert not (wave1_deprecated & set(inventory.PROFILE_NAME_OVERRIDES))
     assert not (wave1_deprecated & set(inventory.DEFAULT_PROFILE_PLUGINS))
     assert inventory.WAVE1_RETIRED_PLUGINS == wave1_deprecated
-    assert "interject" not in inventory.WAVE1_RETIRED_PLUGINS
-    assert inventory.PROFILE_NAME_OVERRIDES["interject"] == "mcp"
+    assert "interject" in inventory.WAVE1_RETIRED_PLUGINS
+    assert "interject" not in inventory.PROFILE_NAME_OVERRIDES
 
 
-def test_wave1_retired_plugins_excluded_from_all_packs_when_dirs_exist_and_interject_kept(tmp_path: Path) -> None:
-    """Populated Wave 1 retired plugin dirs cannot return via fallback keywords or stale rig profiles."""
+def test_wave1_retired_plugins_excluded_from_all_packs_when_dirs_exist(tmp_path: Path) -> None:
+    """Populated Wave 1 retired plugin dirs (including interject) cannot return via fallback keywords or stale rig profiles."""
     retired_manifests: dict[str, dict[str, object]] = {
         "interboxd": {"description": "Runtime operator sandbox daemon", "keywords": ["runtime", "operator"]},
         "intercache": {
@@ -395,6 +396,10 @@ def test_wave1_retired_plugins_excluded_from_all_packs_when_dirs_exist_and_inter
         "interfer": {"description": "Local model benchmark and telemetry inference", "keywords": ["benchmark", "telemetry"]},
         "interfluence": {"description": "Voice style documentation and profile learning", "keywords": ["profile", "documentation"]},
         "interform": {"description": "Distinctive UI/UX interface design system", "keywords": ["design", "ui", "interface"]},
+        "interject": {
+            "description": "Ambient discovery and research engine",
+            "mcpServers": {"interject": {"type": "stdio", "command": "interject-mcp"}},
+        },
         "interkasten": {"description": "Documentation and Notion artifact sync", "keywords": ["documentation", "artifact"]},
         "intername": {"description": "Creative project naming skill", "keywords": ["skill"]},
         "interop": {"description": "Operator runtime daemon", "keywords": ["operator", "runtime"]},
@@ -411,15 +416,6 @@ def test_wave1_retired_plugins_excluded_from_all_packs_when_dirs_exist_and_inter
     for name, manifest in retired_manifests.items():
         write_plugin(tmp_path, name, manifest, skill_names=["core"])
 
-    write_plugin(
-        tmp_path,
-        "interject",
-        {
-            "description": "Ambient discovery and research engine",
-            "mcpServers": {"interject": {"type": "stdio", "command": "interject-mcp"}},
-        },
-        skill_names=["discover"],
-    )
     write_plugin(
         tmp_path,
         "interflux",
@@ -467,12 +463,7 @@ def test_wave1_retired_plugins_excluded_from_all_packs_when_dirs_exist_and_inter
         leaked = sorted(inventory.WAVE1_RETIRED_PLUGINS & set(members))
         assert not leaked, f"pack '{pack_name}' still contains Wave 1 retired plugins: {leaked}"
 
-    assert plugins["interject"]["profile"] == {
-        "primary": "mcp",
-        "visibility": "optional",
-        "packs": ["mcp"],
-    }
-    assert "interject" in ledger["profiles"]["packs"]["mcp"]
-    assert "interject" in ledger["profiles"]["packs"]["all"]
+    assert "interject" not in ledger["profiles"]["packs"].get("mcp", [])
+    assert "interject" not in ledger["profiles"]["packs"]["all"]
     assert "interflux" in ledger["profiles"]["packs"]["review"]
     assert "interflux" in ledger["profiles"]["packs"]["all"]

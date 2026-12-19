@@ -7,20 +7,17 @@ All pre-installed on this server:
 | Tool | Used by | Purpose |
 |------|---------|---------|
 | `jq` | interbump, hooks | JSON manipulation |
-| `uv` | tldr-swinton, interject, intersearch | Python package management |
+| `uv` | tldr-swinton, intersearch | Python package management |
 | `go` (1.24+ for intermute/Skaffen/interband, 1.22+ for intercore/masaq) | intermute, intercore, interlock, interbench, Skaffen, masaq, interband | Go builds and tests |
 | `node`/`npm` | scripts/interchart | Ecosystem diagram scanner/generator |
-| `python3` | tldr-swinton, tool-time, interject | CLI tools, analysis scripts |
+| `python3` | tldr-swinton, tool-time | CLI tools, analysis scripts |
 | `bd` | all | Beads issue tracker CLI |
 
 ## Secrets
 
 In environment or dotfiles — never commit:
 
-- `EXA_API_KEY` — Exa search API for interject and interflux research agents
-- `TAVILY_API_KEY` — Tavily search API for interject
-- `BRAVE_API_KEY` — Brave search API for interject
-- `SEARXNG_URL` — Self-hosted SearXNG instance URL for interject
+- `EXA_API_KEY` — Exa search API for interflux research agents
 
 ## Go Module Path Convention
 

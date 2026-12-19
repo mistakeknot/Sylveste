@@ -246,8 +246,8 @@ def test_stale_artifacts_field_excludes_violations(estate):
     assert doc["new_violations"] == [["interflux", "interspect"]]
 
 
-def test_wave1_deprecated_plugins_excluded_and_interject_preserved():
-    """Wave 1 deprecated slate is absent from REF_RE and artefact inputs; interject stays."""
+def test_wave1_deprecated_plugins_excluded():
+    """Wave 1 deprecated slate (including retired interject) is absent from REF_RE and artefact inputs."""
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("build_architecture_map", SCRIPT)
@@ -257,12 +257,11 @@ def test_wave1_deprecated_plugins_excluded_and_interject_preserved():
 
     wave1_deprecated = {
         "interfluence", "interscout", "intersense", "interseed", "interop", "interboxd",
-        "intercache", "interchart", "interdeploy", "interform", "intername", "interslack",
-        "intertrack", "interkasten", "intertree", "intership", "interfer",
+        "intercache", "interchart", "interdeploy", "interform", "interject", "intername",
+        "interslack", "intertrack", "interkasten", "intertree", "intership", "interfer",
     }
     for name in sorted(wave1_deprecated):
         assert mod.REF_RE.search(name) is None, f"{name} still matched by REF_RE"
-    assert mod.REF_RE.search("interject") is not None
 
     inputs_path = SCRIPT.parent.parent / "ops" / "generated-artefact-inputs.json"
     inputs_doc = json.loads(inputs_path.read_text(encoding="utf-8"))
@@ -270,24 +269,22 @@ def test_wave1_deprecated_plugins_excluded_and_interject_preserved():
         items = set(cfg["inputs"])
         overlap = sorted(wave1_deprecated & items)
         assert not overlap, f"{artefact} still lists deprecated inputs: {overlap}"
-        assert "interject" in items, f"{artefact} must preserve interject (mk-f313.20 hold)"
 
 
-def test_wave1_retired_plugin_dirs_excluded_from_generated_map_and_interject_kept(tmp_path):
-    """Populated Wave 1 retired plugin dirs on disk must be excluded from ARCHITECTURE.json/.md."""
+def test_wave1_retired_plugin_dirs_excluded_from_generated_map(tmp_path):
+    """Populated Wave 1 retired plugin dirs (including interject) must be excluded from ARCHITECTURE.json/.md."""
     wave1_retired = {
         "interboxd", "intercache", "interchart", "interdeploy", "interfer",
-        "interfluence", "interform", "interkasten", "intername", "interop",
+        "interfluence", "interform", "interject", "interkasten", "intername", "interop",
         "interscout", "interseed", "intersense", "intership", "interslack",
         "intertrack", "intertree",
     }
 
     make_plugin(tmp_path, "interflux", refs=["interspect", "interject", "interchart", "interslack"])
     make_plugin(tmp_path, "interspect")
-    make_plugin(tmp_path, "interject", refs=["interflux"])
 
     for retired in sorted(wave1_retired):
-        make_plugin(tmp_path, retired, refs=["interflux", "interject"])
+        make_plugin(tmp_path, retired, refs=["interflux"])
 
     # Also test a directory whose folder name does not match a retired manifest name.
     aliased_dir = tmp_path / "interverse" / "legacy-slack-alias"
@@ -302,15 +299,11 @@ def test_wave1_retired_plugin_dirs_excluded_from_generated_map_and_interject_kep
     graph = json.loads((tmp_path / "ARCHITECTURE.json").read_text(encoding="utf-8"))
     md = (tmp_path / "ARCHITECTURE.md").read_text(encoding="utf-8")
 
-    assert graph["plugin_count"] == 3
-    assert set(graph["plugins"]) == {"interflux", "interspect", "interject"}
+    assert graph["plugin_count"] == 2
+    assert set(graph["plugins"]) == {"interflux", "interspect"}
     assert not (wave1_retired & set(graph["plugins"]))
     assert not (wave1_retired & set(graph["referenced_by"]))
     for plugin_entry in graph["plugins"].values():
         assert not (wave1_retired & set(plugin_entry["discovered_refs"]))
     for retired in sorted(wave1_retired):
         assert retired not in md, f"{retired} leaked into generated ARCHITECTURE.md"
-
-    assert "interject" in graph["plugins"]
-    assert "interject" in graph["referenced_by"]
-    assert "### `interject`" in md

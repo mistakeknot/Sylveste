@@ -31,6 +31,7 @@ WAVE1_RETIRED_PLUGINS = frozenset(
         "interfer",
         "interfluence",
         "interform",
+        "interject",
         "interkasten",
         "intername",
         "interop",
@@ -526,32 +527,11 @@ def test_optional_non_hub_dir_without_manifest_warns_without_tripping_guard0(int
     assert out.exists()
 
 
-def test_scan_and_generate_exclude_all_wave1_retired_plugins_and_keep_interject(interchart_dir, tmp_path):
-    """Finding #3: all 17 Wave 1 retired plugin dirs are excluded; interject stays active."""
+def test_scan_and_generate_exclude_all_wave1_retired_plugins(interchart_dir, tmp_path):
+    """Finding #3 + mk-f313.20: all 18 Wave 1 retired plugin dirs (including interject) are excluded."""
     root = _make_populated_root(tmp_path, plugin_count=16)
 
-    # Populate interject (held active under mk-f313.20).
-    ij = root / "interverse" / "interject"
-    (ij / ".claude-plugin").mkdir(parents=True)
-    (ij / "skills" / "discover").mkdir(parents=True)
-    (ij / "skills" / "discover" / "SKILL.md").write_text(
-        "---\nname: discover\ndescription: Ambient discovery feed\n---\n",
-        encoding="utf-8",
-    )
-    (ij / ".claude-plugin" / "plugin.json").write_text(
-        json.dumps(
-            {
-                "name": "interject",
-                "version": "0.1.15",
-                "description": "Ambient discovery and research engine",
-                "skills": ["../skills/discover"],
-                "mcpServers": {"interject": {"type": "stdio", "command": "interject-mcp"}},
-            }
-        ),
-        encoding="utf-8",
-    )
-
-    # Populate ALL 17 Wave 1 retired plugins on disk (including interchart & interslack).
+    # Populate ALL 18 Wave 1 retired plugins on disk (including interject, interchart & interslack).
     for retired in sorted(WAVE1_RETIRED_PLUGINS):
         rdir = root / "interverse" / retired
         (rdir / ".claude-plugin").mkdir(parents=True)
@@ -560,15 +540,16 @@ def test_scan_and_generate_exclude_all_wave1_retired_plugins_and_keep_interject(
             f"---\nname: legacy\ndescription: Retired skill for {retired}\n---\n",
             encoding="utf-8",
         )
+        manifest = {
+            "name": retired,
+            "version": "0.1.0",
+            "description": f"Companion plugin for Clavain ({retired})",
+            "skills": ["../skills/legacy"],
+        }
+        if retired == "interject":
+            manifest["mcpServers"] = {"interject": {"type": "stdio", "command": "interject-mcp"}}
         (rdir / ".claude-plugin" / "plugin.json").write_text(
-            json.dumps(
-                {
-                    "name": retired,
-                    "version": "0.1.0",
-                    "description": f"Companion plugin for Clavain ({retired})",
-                    "skills": ["../skills/legacy"],
-                }
-            ),
+            json.dumps(manifest),
             encoding="utf-8",
         )
 
@@ -600,9 +581,8 @@ def test_scan_and_generate_exclude_all_wave1_retired_plugins_and_keep_interject(
             ov["source"] == retired or ov["target"] == retired for ov in scanned["overlaps"]
         )
 
-    assert "interject" in node_ids
-    assert "interject:discover" in node_ids
-    assert "mcp:interject:interject" in node_ids
+    assert "interject" not in node_ids
+    assert "mcp:interject:interject" not in node_ids
 
     out = tmp_path / "ecosystem.html"
     scan_cache = tmp_path / "scan.json"
@@ -614,7 +594,7 @@ def test_scan_and_generate_exclude_all_wave1_retired_plugins_and_keep_interject(
     )
     assert gen.returncode == 0, gen.stderr
     html = out.read_text(encoding="utf-8")
-    assert '"interject"' in html
+    assert '"interject"' not in html
     assert '"interslack"' not in html
     assert '"interchart"' not in html
 

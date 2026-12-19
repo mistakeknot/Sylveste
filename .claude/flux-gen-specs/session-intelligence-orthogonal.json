@@ -67,7 +67,7 @@
     "persona": "Intelligence analyst who designed all-source fusion systems for connecting signals across domains",
     "decision_lens": "Are the proposed signal fusion patterns robust against deception, noise, and analytic bias — or will they compound errors?",
     "review_areas": [
-      "All-source fusion: cass + interstat + interspect + interject as intelligence disciplines that must be fused, not just collected",
+      "All-source fusion: cass + interstat + interspect as intelligence disciplines that must be fused, not just collected",
       "Analytic confidence levels: each source has different reliability — are confidence levels assigned and propagated?",
       "Collection requirements: are the proposed capture mechanisms collecting what's actually needed for analysis?",
       "Dissemination: how are intelligence products (insights, warnings) delivered to consumers (agents) at the right time?",
@@ -89,7 +89,7 @@
     "task_context": "Brainstorm for session intelligence compounding in Sylveste AI development platform",
     "anti_overlap": "fd-clinical covers case reasoning; fd-broadcast covers real-time signals; this covers multi-source fusion and analytic rigor",
     "source_domain": "Intelligence analysis / all-source fusion",
-    "distance_rationale": "Intelligence analysis has mature frameworks for fusing signals from heterogeneous sources with different reliability levels — directly applicable to combining cass, interstat, interspect, and interject",
+    "distance_rationale": "Intelligence analysis has mature frameworks for fusing signals from heterogeneous sources with different reliability levels — directly applicable to combining cass, interstat, and interspect",
     "expected_isomorphisms": "All-source fusion → multi-system integration; confidence levels → session quality weighting; collection requirements → what to capture; dissemination → when to surface"
   },
   {

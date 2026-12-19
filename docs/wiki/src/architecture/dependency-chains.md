@@ -1,13 +1,12 @@
 # Dependency chains
 
-The architecture doc records 17 key dependency chains (`A → B` means A depends on B):
+The architecture doc records 16 key dependency chains (`A → B` means A depends on B):
 
 ```
 Clavain (L2) → interlock → intermute (L1)    # file coordination
 Clavain (L2) → interflux → intersearch        # multi-agent review
 Clavain (L2) → interwatch → interpath/interdoc # doc freshness → generator dispatch
-interject → intersearch                        # ambient discovery
-interdeep → interject                          # deep research extraction + search
+interdeep → interflux                          # deep research extraction + search
 Clavain (L2) → intertrust                     # agent trust scoring
 interpulse → interband → interline/intermem   # context pressure → statusline/memory
 Clavain (L2) → interphase                     # phase tracking, gates, discovery

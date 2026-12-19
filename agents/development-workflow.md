@@ -16,7 +16,7 @@ claude --plugin-dir ~/projects/Sylveste/interverse/<name>
 cd interverse/<name> && uv run pytest tests/structural/ -v
 ```
 
-**MCP server plugins** (interdeep, interflux, interject, interknow, interlab, interlens, interlock, intermap, intermix, intermux, interrank, intersearch, interserve, tldr-swinton, tuivision):
+**MCP server plugins** (interdeep, interflux, interknow, interlab, interlens, interlock, intermap, intermix, intermux, interrank, intersearch, interserve, tldr-swinton, tuivision):
 ```bash
 # Build/install the server first, then test via Claude Code.
 # Entrypoints vary — check each module's local AGENTS.md. Examples:
