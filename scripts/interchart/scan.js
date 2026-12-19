@@ -19,8 +19,8 @@ const REPO_NAME_OVERRIDES = {
 };
 
 // Explicit Wave 1 retirement exclusion list (mk-f313 / topology-71-to-15.json).
-// Excludes all 17 active Wave 1 deprecation-slate plugins even when directories
-// remain on disk. Strictly excludes `interject` (held active under mk-f313.20).
+// Excludes all 18 Wave 1 deprecation-slate plugins (including interject under
+// mk-f313.20) even when directories remain on disk.
 const WAVE1_RETIRED_PLUGINS = new Set([
   'interboxd',
   'intercache',
@@ -29,6 +29,7 @@ const WAVE1_RETIRED_PLUGINS = new Set([
   'interfer',
   'interfluence',
   'interform',
+  'interject',
   'interkasten',
   'intername',
   'interop',
@@ -88,7 +89,7 @@ const FORCED_OVERLAP_GROUPS = [
   { domain: 'analytics-quality-stack', boost: 1.1, ids: ['intercheck', 'interstat', 'tool-time'] },
   { domain: 'doc-lifecycle-stack', boost: 0.9, ids: ['interwatch', 'interdoc', 'interpath', 'intermem'] },
   { domain: 'phase-gate-control', boost: 1.4, ids: ['interphase', 'intercore', 'clavain'] },
-  { domain: 'discovery-context-stack', boost: 0.8, ids: ['interflux', 'interject', 'intersearch', 'tldr-swinton', 'intermap'] }
+  { domain: 'discovery-context-stack', boost: 0.8, ids: ['interflux', 'intersearch', 'tldr-swinton', 'intermap'] }
 ];
 
 function addNode(id, type, label, description, meta = {}) {
@@ -553,7 +554,6 @@ const overlaps = resolvedEdges
 const CURATED_DESCRIPTIONS = {
   // Skills with empty or poor descriptions
   'intercheck:quality': 'Code quality metrics — syntax errors and auto-format activity for the current session',
-  'interject:skills': 'Ambient research discovery — scan arXiv, HN, GitHub for relevant papers and tools',
   'interleave:interleave': 'Template-driven document generation — deterministic skeleton with LLM-filled islands',
   'intermap:skills': 'Code architecture mapping — call graphs, module boundaries, dependency analysis',
   'intermem:synthesize': 'Memory synthesis — graduate stable auto-memory facts to AGENTS.md and CLAUDE.md',

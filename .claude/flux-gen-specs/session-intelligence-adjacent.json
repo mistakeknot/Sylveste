@@ -123,7 +123,7 @@
     "persona": "Platform integration architect who has connected dozens of loosely-coupled services",
     "decision_lens": "Are the proposed integrations achievable with the existing APIs, or do they require upstream changes?",
     "review_areas": [
-      "API surface audit: do cass, interstat, interspect, and interject expose the data needed for each proposal?",
+      "API surface audit: do cass, interstat, and interspect expose the data needed for each proposal?",
       "Hook feasibility: which proposals can be implemented as hooks vs requiring new CLI commands or MCP tools?",
       "Cross-system data contracts: are the schemas compatible, or do they need translation layers?",
       "Failure isolation: if one system (e.g., cass) is down, do dependent features degrade gracefully?",

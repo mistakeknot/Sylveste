@@ -96,7 +96,7 @@ Only when `route_mode="discovery"`.
    ```
    Append warmth annotation to Gemini elicitation adapter labels: `"<Action> <id> — <title> (P<pri>) 🔥 warm (Nm ago)"`. Context warmth is a **tiebreaker**, not a primary signal — never override priority ordering, only annotate for user awareness.
 
-4. **Gemini elicitation adapter**: top 3 beads + "Start fresh brainstorm" + "Show full backlog". Label: `"<Action> <id> — <title> (P<pri>)"`. Actions: continue/execute/plan/strategize/brainstorm/ship/create_bead→"Link orphan:"/verify_done→"Verify (parent closed):"/review_discovery→"Review discovery:". Interject: strip `[interject] `, append source+score. Possibly-done: `⚠` notice only.
+4. **Gemini elicitation adapter**: top 3 beads + "Start fresh brainstorm" + "Show full backlog". Label: `"<Action> <id> — <title> (P<pri>)"`. Actions: continue/execute/plan/strategize/brainstorm/ship/create_bead→"Link orphan:"/verify_done→"Verify (parent closed):"/review_discovery→"Review discovery:". Possibly-done: `⚠` notice only.
 
 5. Pre-flight: `bd show <id>` — if fails, re-run. Skip for orphans.
 

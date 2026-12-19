@@ -78,7 +78,6 @@ Present via Gemini elicitation adapter (multi-select). Install selected: `claude
 
 Fallback list if script unavailable:
 <!-- agent-rig:begin:install-optional -->
-- `interject@interagency-marketplace` — Ambient discovery and research engine (MCP)
 - `interstat@interagency-marketplace` — Token efficiency benchmarking
 - `interlens@interagency-marketplace` — Cognitive augmentation lenses (MCP)
 - `intersearch@interagency-marketplace` — Shared embedding and Exa search library

@@ -174,7 +174,7 @@ The kernel boundary (L1 cannot be modified by agents) is a trust threshold, not 
 Plugins exist in two tiers:
 
 - **Standalone plugins** (default): Fail-open, degrade gracefully without intercore. Value proposition is self-contained. The platform recommends compositions and detects missing companions, but no plugin requires another to function. Examples: interlens, interlock, tldr-swinton.
-- **Kernel-native plugins**: May require intercore as a hard dependency. These are extensions of kernel subsystems — their value IS the kernel integration. Forcing standalone mode would create parallel stores that diverge, which is worse than the dependency. Examples: interject (discovery inflow), interspect (evidence pipeline), interphase (sprint discovery).
+- **Kernel-native plugins**: May require intercore as a hard dependency. These are extensions of kernel subsystems — their value IS the kernel integration. Forcing standalone mode would create parallel stores that diverge, which is worse than the dependency. Examples: interspect (evidence pipeline), interphase (sprint discovery).
 
 Criteria for kernel-native designation:
 1. Plugin feeds or consumes a kernel subsystem (discovery, events, dispatch, runs).
@@ -206,7 +206,7 @@ Sylveste has 10 memory-shaped systems across 3 layers. Each was built to solve a
 | Category | Name | What it holds | Owner | Decay model |
 |----------|------|---------------|-------|-------------|
 | C1 | Operational State | Run state, dispatches, sprints, locks, sessions | Intercore kernel | TTL-based (30d for completed runs) |
-| C2 | Evidence & Calibration | Agent accuracy, canary windows, routing calibration, feedback signals | Interspect + Interject | Rolling window (90d evidence, 14d canary) |
+| C2 | Evidence & Calibration | Agent accuracy, canary windows, routing calibration, feedback signals | Interspect | Rolling window (90d evidence, 14d canary) |
 | C3 | Learned Preferences | Interest profiles, voice profiles, source weights | Plugin-local | Exponential moving average (existing) |
 | C4 | Curated Knowledge | Human-validated patterns, solutions, reference material | docs/solutions/ | Provenance-based (10-review + 180d staleness) |
 | C5 | Ephemeral Context | Per-session working memory, auto-memory, cache blobs | Plugin-local filesystem | Intermem promotion model (14d grace + decay) |

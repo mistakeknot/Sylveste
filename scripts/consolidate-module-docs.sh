@@ -8,7 +8,6 @@ cd "$ROOT_DIR"
 [[ -d docs/research ]] || { echo "no docs/research under $ROOT_DIR: the internal docs overlay is not installed" >&2; exit 1; }
 
 declare -A MODULE_DEST=(
-  [interject]="interverse/interject/docs"
   [intercore]="core/intercore/docs"
   [clavain]="os/clavain/docs"
   [interspect]="core/intercore/docs"
@@ -22,7 +21,6 @@ declare -A MODULE_DEST=(
 )
 
 MODULE_ORDER=(
-  interject
   intercore
   clavain
   interspect
@@ -116,7 +114,7 @@ done
 
 VERIFICATION_OUTPUT="$(
   find docs -type f -name '*.md' \
-    | grep -iE 'interject|intercore|interspect|interlock|interstat|interserve|intermap|intercheck|interflux|intersynth|clavain' \
+    | grep -iE 'intercore|interspect|interlock|interstat|interserve|intermap|intercheck|interflux|intersynth|clavain' \
     | grep -vi 'linsenkasten' \
     | grep -v '/guides/' \
     | grep -v '/solutions/' || true

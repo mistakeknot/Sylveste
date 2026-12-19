@@ -85,14 +85,13 @@ PROFILE_NAME_OVERRIDES = {
     "interpub": "plugin-dev",
     "interskill": "plugin-dev",
     "intersight": "design",
-    "interject": "mcp",
     "interlens": "mcp",
     "tuivision": "mcp",
 }
 # Explicit Wave 1 retirement exclusion list (mk-f313 / topology-71-to-15.json).
-# All 17 active Wave 1 deprecation-slate plugins stay classified as deprecated
-# even when plugin directories remain on disk. Strictly excludes `interject`
-# (held active under mk-f313.20).
+# All 18 Wave 1 deprecation-slate plugins (including interject under
+# mk-f313.20) stay classified as deprecated even when plugin directories remain
+# on disk.
 WAVE1_RETIRED_PLUGINS: frozenset[str] = frozenset(
     {
         "interboxd",
@@ -102,6 +101,7 @@ WAVE1_RETIRED_PLUGINS: frozenset[str] = frozenset(
         "interfer",
         "interfluence",
         "interform",
+        "interject",
         "interkasten",
         "intername",
         "interop",
