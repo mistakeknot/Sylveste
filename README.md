@@ -6,6 +6,16 @@ It is an open-source agency platform for building software with agents: a kernel
 
 ## Quick start
 
+**Try one workflow offline.** [Stage a commit subject example](docs/interverse-package.md#stage-the-offline-starter)
+from local Sylveste and Clavain sources with Python 3.9 or newer on macOS or
+Linux. [Check the copy](docs/interverse-package.md#check-a-copy-or-an-upgrade)
+before you inspect a skill, check a draft or use your own local generator. This
+path needs no provider account, broker or agent configuration. To hand work
+to another machine, [build a single Python file](docs/interverse-package.md#build-a-single-file-for-another-host)
+that also verifies copies without a model.
+
+### Full installation
+
 Install Clavain and the companion ecosystem in one command:
 
 ```bash

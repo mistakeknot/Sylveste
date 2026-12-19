@@ -1,5 +1,9 @@
 # Interverse Plugin Standard
 
+For a standalone skill or CLI with no native host dependency, see
+[portable Interverse packages](../interverse-package.md). The requirements
+below continue to apply to plugins distributed through the native marketplace.
+
 The structural quality bar for every plugin in the Interverse ecosystem. This is the canonical reference — not a suggestion, and it is where plugin inventory and structure belong instead of being dumped into public launch-page copy.
 
 ## Required Files

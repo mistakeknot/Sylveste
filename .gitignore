@@ -43,6 +43,8 @@ docs/docs
 .clavain/reviews/
 .clavain/checkpoint.json
 .clavain/routing-decisions.jsonl
+# Include the observer's own generated ignore file in this exclusion.
+/.clavain/decisions/
 .clavain/gate-tier-calibration.json
 .clavain/intercore.db
 .clavain/intercore.db.backup-*
