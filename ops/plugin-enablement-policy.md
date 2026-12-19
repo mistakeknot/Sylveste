@@ -123,9 +123,9 @@ Counts are 30-day, measured 2026-07-25. `chars` is advertisement cost from the c
 ### Cheap enough not to argue about (< 800 chars, keep on)
 
 `intersearch` 768 · `interwatch` 716 · `intersynth` 647 · `interstate` 543 ·
-`interkasten` 464 · `interject` 417 · `interstat` 331 · `interdoc` 269 · `interpulse` 191 ·
+`interject` 417 · `interstat` 331 · `interdoc` 269 · `interpulse` 191 ·
 `interline` 189 · `intercheck` 178 · `internext` 174 · `tool-time` 174 · `interphase` 168 ·
-`interlearn` 139 · `intermem` 114 · `intercut` 101 · `intertrust` 90 · `intership` 89
+`interlearn` 139 · `intermem` 114 · `intercut` 101 · `intertrust` 90
 
 Collectively ~5,800. Individually none is worth a release. Revisit only as one batched pass.
 
@@ -180,19 +180,20 @@ Disabled 2026-07-26. Backup: `~/.claude/settings.json.bak-plugindev-off-20260726
 | Plugin | chars | Rationale |
 |---|---|---|
 | `plugin-dev` | 6,877 | 0 skill invocations, 0 MCP, 4 agent dispatches in 30 days. The single worst cost-to-use ratio in the rig. Its three agents carry 2,839 chars of `<example>` blocks that we cannot durably fix — a plugin update overwrites any edit — so disabling is the only lever that holds. Enable while authoring a plugin, disable after. |
-| `interfluence` | 1,107 | Voice-profile and corpus stylometry. No recorded use in 30d. Caveat: its surface is commands, which no instrument measures — this was a capability call, not a counter call. |
 
-Plus the 41 already disabled in the 2026-07-16 doctor cleanup and its 07-20 follow-up:
+Plus the active plugins disabled in the 2026-07-16 doctor cleanup and its 07-20 follow-up (Wave 1 deprecated plugins removed under `mk-f313-reorg-20261218`):
 
 `Notion`, `agent-sdk-dev`, `claude-code-setup`, `claude-md-management`, `code-review`,
 `code-simplifier`, `commit-commands`, `cwc-makers`, `feature-dev`, `frontend-design`,
-`hookify`, `intercache`, `interchart`, `intercraft`, `interdeep`, `interdev`, `interform`,
-`interjawn`, `interlab`, `interleave`, `interlens`, `intermap`, `intermonk`, `intername`,
-`interpeer`, `interplug`, `interscribe`, `intersense`, `intersight`, `interskill`,
-`interslack`, `intertest`, `intertrace`, `intertree`, `jetty`, `notion`,
+`hookify`, `intercraft`, `interdeep`, `interdev`,
+`interjawn`, `interlab`, `interleave`, `interlens`, `intermap`, `intermonk`,
+`interpeer`, `interplug`, `interscribe`, `intersight`, `interskill`,
+`intertest`, `intertrace`, `jetty`, `notion`,
 `pr-review-toolkit`, `rust-analyzer`, `tldr-swinton`, `tuivision`, `vercel`.
 
 `interjawn` stays off specifically because it embeds database credentials.
+
+> **Wave 1 deprecation slate (`mk-f313-reorg-20261218`):** `intercache`, `interchart` (relocated to `scripts/interchart/`), `interdeploy` (superseded by independent CI), `interfer` (Apple Silicon-only; Track B5 shadow config preserved pending `mk-f313.17`), `interfluence` (superseded by `intervox` / `Marain`), `interform`, `interkasten`, `intername`, `interscout`, `interseed`, `intersense`, `intership`, `interslack`, `intertrack`, `intertree`, `interop`, and `interboxd` are removed from active enablement recommendations (`interject` remains held pending its `mk-f313.20` 2-week trial). Dated 2026-07-26/27 audit sections below are preserved as historical logs.
 
 ### Currently on, but situational
 
@@ -209,12 +210,12 @@ Turn on for the task, turn off after. Extends the 2026-07-16 list.
 |---|---|---|
 | Authoring or validating a plugin | `plugin-dev` | 6,877 |
 | Building a diagnostic/debug HTTP server | `interhelm` | 1,834 |
-| Voice-profile or corpus stylometry work | `interfluence` | 1,107 |
+| Voice-profile or corpus stylometry work | `intervox` | — |
 | Competitive research / UX teardown | `interbrowse` | 3,885 |
-| Slack integration work | `interslack` | — |
-| Chart or diagram generation | `interchart` | — |
 | Notion engagement IA (ODST clients) | `Notion` | — |
 | Deploying to Vercel | `vercel` | — |
+
+Ecosystem diagram generation no longer requires a plugin — run `bash scripts/interchart/generate.sh` (or `bash scripts/interchart/regenerate-and-deploy.sh`) from the repo root.
 
 After the task: set the key back to `false`. Do not delete it.
 

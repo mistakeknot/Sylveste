@@ -244,3 +244,73 @@ def test_stale_artifacts_field_excludes_violations(estate):
     doc = json.loads(out)
     assert doc["stale_artifacts"] == []
     assert doc["new_violations"] == [["interflux", "interspect"]]
+
+
+def test_wave1_deprecated_plugins_excluded_and_interject_preserved():
+    """Wave 1 deprecated slate is absent from REF_RE and artefact inputs; interject stays."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("build_architecture_map", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+
+    wave1_deprecated = {
+        "interfluence", "interscout", "intersense", "interseed", "interop", "interboxd",
+        "intercache", "interchart", "interdeploy", "interform", "intername", "interslack",
+        "intertrack", "interkasten", "intertree", "intership", "interfer",
+    }
+    for name in sorted(wave1_deprecated):
+        assert mod.REF_RE.search(name) is None, f"{name} still matched by REF_RE"
+    assert mod.REF_RE.search("interject") is not None
+
+    inputs_path = SCRIPT.parent.parent / "ops" / "generated-artefact-inputs.json"
+    inputs_doc = json.loads(inputs_path.read_text(encoding="utf-8"))
+    for artefact, cfg in inputs_doc["artefacts"].items():
+        items = set(cfg["inputs"])
+        overlap = sorted(wave1_deprecated & items)
+        assert not overlap, f"{artefact} still lists deprecated inputs: {overlap}"
+        assert "interject" in items, f"{artefact} must preserve interject (mk-f313.20 hold)"
+
+
+def test_wave1_retired_plugin_dirs_excluded_from_generated_map_and_interject_kept(tmp_path):
+    """Populated Wave 1 retired plugin dirs on disk must be excluded from ARCHITECTURE.json/.md."""
+    wave1_retired = {
+        "interboxd", "intercache", "interchart", "interdeploy", "interfer",
+        "interfluence", "interform", "interkasten", "intername", "interop",
+        "interscout", "interseed", "intersense", "intership", "interslack",
+        "intertrack", "intertree",
+    }
+
+    make_plugin(tmp_path, "interflux", refs=["interspect", "interject", "interchart", "interslack"])
+    make_plugin(tmp_path, "interspect")
+    make_plugin(tmp_path, "interject", refs=["interflux"])
+
+    for retired in sorted(wave1_retired):
+        make_plugin(tmp_path, retired, refs=["interflux", "interject"])
+
+    # Also test a directory whose folder name does not match a retired manifest name.
+    aliased_dir = tmp_path / "interverse" / "legacy-slack-alias"
+    (aliased_dir / ".claude-plugin").mkdir(parents=True, exist_ok=True)
+    (aliased_dir / ".claude-plugin" / "plugin.json").write_text(json.dumps({
+        "name": "interslack", "version": "0.1.2", "description": "Retired slack plugin",
+    }))
+
+    code, out = run(tmp_path)
+    assert code == OK, out
+
+    graph = json.loads((tmp_path / "ARCHITECTURE.json").read_text(encoding="utf-8"))
+    md = (tmp_path / "ARCHITECTURE.md").read_text(encoding="utf-8")
+
+    assert graph["plugin_count"] == 3
+    assert set(graph["plugins"]) == {"interflux", "interspect", "interject"}
+    assert not (wave1_retired & set(graph["plugins"]))
+    assert not (wave1_retired & set(graph["referenced_by"]))
+    for plugin_entry in graph["plugins"].values():
+        assert not (wave1_retired & set(plugin_entry["discovered_refs"]))
+    for retired in sorted(wave1_retired):
+        assert retired not in md, f"{retired} leaked into generated ARCHITECTURE.md"
+
+    assert "interject" in graph["plugins"]
+    assert "interject" in graph["referenced_by"]
+    assert "### `interject`" in md

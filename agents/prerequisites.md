@@ -7,22 +7,20 @@ All pre-installed on this server:
 | Tool | Used by | Purpose |
 |------|---------|---------|
 | `jq` | interbump, hooks | JSON manipulation |
-| `uv` | tldr-swinton, interject, intersearch, intercache | Python package management |
+| `uv` | tldr-swinton, interject, intersearch | Python package management |
 | `go` (1.24+ for intermute/Skaffen/interband, 1.22+ for intercore/masaq) | intermute, intercore, interlock, interbench, Skaffen, masaq, interband | Go builds and tests |
-| `node`/`npm` | interkasten | MCP server build |
-| `python3` | tldr-swinton, tool-time, interject, intercache | CLI tools, analysis scripts |
+| `node`/`npm` | scripts/interchart | Ecosystem diagram scanner/generator |
+| `python3` | tldr-swinton, tool-time, interject | CLI tools, analysis scripts |
 | `bd` | all | Beads issue tracker CLI |
 
 ## Secrets
 
 In environment or dotfiles — never commit:
 
-- `INTERKASTEN_NOTION_TOKEN` — Notion API token for interkasten sync
 - `EXA_API_KEY` — Exa search API for interject and interflux research agents
 - `TAVILY_API_KEY` — Tavily search API for interject
 - `BRAVE_API_KEY` — Brave search API for interject
 - `SEARXNG_URL` — Self-hosted SearXNG instance URL for interject
-- `SLACK_TOKEN` — Slack API for interslack
 
 ## Go Module Path Convention
 

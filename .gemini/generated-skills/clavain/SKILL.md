@@ -1,6 +1,6 @@
 ---
 name: clavain
-description: "Self-improving agent rig: codifies product and engineering discipline into composable workflows from brainstorm to ship. Compounds knowledge, generates domain agents, and monitors its own docs. Orchestrates Claude, Codex, and GPT-5.2 Pro through 4 agents, 47 commands, 16 skills, 1 MCP server. Companions: interspect, interphase, interline, interflux, interpath, interwatch, interslack, interform, intercraft, interdev, interpeer, intertest."
+description: "Self-improving agent rig: codifies product and engineering discipline into composable workflows from brainstorm to ship. Compounds knowledge, generates domain agents, and monitors its own docs. Orchestrates Claude, Codex, and GPT-5.2 Pro through 4 agents, 47 commands, 16 skills, 1 MCP server. Companions: interspect, interphase, interline, interflux, interpath, interwatch, intercraft, interdev, interpeer, intertest."
 ---
 # Gemini Skill: clavain
 

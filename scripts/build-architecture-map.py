@@ -40,32 +40,67 @@ def paths_for(root: Path) -> tuple[Path, Path, Path, Path]:
             root / "ARCHITECTURE.md",
             root / "ARCHITECTURE.baseline.json")
 
+# Explicit Wave 1 retirement exclusion list (mk-f313 / topology-71-to-15.json).
+# Excludes all 17 active Wave 1 deprecation-slate plugins even when directories
+# remain on disk. Strictly excludes `interject` (held active under mk-f313.20).
+WAVE1_RETIRED_PLUGINS: frozenset[str] = frozenset(
+    {
+        "interboxd",
+        "intercache",
+        "interchart",
+        "interdeploy",
+        "interfer",
+        "interfluence",
+        "interform",
+        "interkasten",
+        "intername",
+        "interop",
+        "interscout",
+        "interseed",
+        "intersense",
+        "intership",
+        "interslack",
+        "intertrack",
+        "intertree",
+    }
+)
+
 # Regex for cross-plugin references in skill/command/agent bodies.
 # Matches: interspect:foo, plugin_interflux_*, intersynth:synthesize-review,
 # /interflux:flux-drive, etc.
 REF_RE = re.compile(
     r"\b("
-    r"clavain|interbrowse|intercache|intercept|interchart|intercheck|intercraft|"
-    r"interdeep|interdeploy|interdev|interdoc|interfer|interfluence|interflux|"
-    r"interform|interhelm|interject|interjawn|interkasten|interknow|interlab|"
+    r"clavain|interbrowse|intercept|intercheck|intercraft|"
+    r"interdeep|interdev|interdoc|interflux|"
+    r"interhelm|interject|interjawn|interknow|interlab|"
     r"interlearn|interleave|interlens|interline|interlock|interlore|intermap|"
-    r"intermem|intermix|intermonk|intermux|intername|internext|interpath|"
+    r"intermem|intermix|intermonk|intermux|internext|interpath|"
     r"interpeer|interphase|interplug|interpub|interpulse|interrank|interscribe|"
-    r"intersearch|intersense|intership|intersight|interskill|interslack|"
-    r"interspect|interstat|intersynth|intertest|intertrace|intertree|intertrust|"
+    r"intersearch|intersight|interskill|"
+    r"interspect|interstat|intersynth|intertest|intertrace|intertrust|"
     r"interwatch|tldr-swinton|tool-time|tuivision"
     r")\b"
 )
 
 
 def discover_plugins(interverse: Path) -> list[Path]:
-    """Find every directory under interverse/ that has .claude-plugin/plugin.json."""
+    """Find every active plugin directory under interverse/ with .claude-plugin/plugin.json."""
     out = []
     if not interverse.is_dir():
         return out
     for child in sorted(interverse.iterdir()):
-        if child.is_dir() and (child / ".claude-plugin" / "plugin.json").exists():
-            out.append(child)
+        if not child.is_dir() or child.name in WAVE1_RETIRED_PLUGINS:
+            continue
+        manifest_path = child / ".claude-plugin" / "plugin.json"
+        if not manifest_path.exists():
+            continue
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            manifest = None
+        if isinstance(manifest, dict) and manifest.get("name") in WAVE1_RETIRED_PLUGINS:
+            continue
+        out.append(child)
     return out
 
 
@@ -96,7 +131,7 @@ def scan_plugin(plugin_dir: Path, all_names: set[str]) -> dict:
                     continue
                 for match in REF_RE.finditer(text):
                     ref = match.group(1)
-                    if ref != name and ref in all_names:
+                    if ref != name and ref in all_names and ref not in WAVE1_RETIRED_PLUGINS:
                         refs[ref] += 1
 
     return {

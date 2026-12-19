@@ -19,7 +19,6 @@ Read-only diagnostic. Never makes changes (exception: zombie bead auto-close, wh
 - `interlock`: coordination checks
 - `interwatch`: doc drift companion health
 - `interpath`: artifact workflow companion health
-- `notion`: Notion health via `interkasten`
 - `all`: every scope in sequence
 
 Multiple scopes space-separated. Run all checks in parallel, then present results.

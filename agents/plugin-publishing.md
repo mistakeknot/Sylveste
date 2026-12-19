@@ -16,15 +16,21 @@ Before claiming a plugin release is complete:
 5. If the plugin includes hooks, preserve the post-bump/cache-bridge behavior from `interbump` (do not bypass with ad-hoc scripts).
 6. After publish, restart Claude Code sessions so the new plugin version is picked up.
 
-## Ecosystem Diagram (interchart)
+## Ecosystem Diagram (`scripts/interchart/`)
 
-After any change that adds, removes, or renames a plugin, skill, agent, MCP server, or hook, regenerate the live ecosystem diagram:
+After any change that adds, removes, or renames a plugin, skill, agent, MCP server, or hook, regenerate the live ecosystem diagram (relocated from the deprecated `interchart` plugin into `scripts/interchart/`):
 
 ```bash
-bash interverse/interchart/scripts/regenerate-and-deploy.sh  # from repo root
+bash scripts/interchart/regenerate-and-deploy.sh  # from repo root
 ```
 
-This scans the monorepo, rebuilds the HTML, and pushes to GitHub Pages. No manual intervention needed — just run the command as a final step.
+For a local dry-run without publishing to `gsvdotcom`:
+
+```bash
+bash scripts/interchart/generate.sh "$(git rev-parse --show-toplevel)" /tmp/ecosystem.html
+```
+
+This scans the monorepo, rebuilds the HTML, and (via `regenerate-and-deploy.sh`) publishes via an isolated `gsvdotcom` worktree. No manual intervention needed — just run the command as a final step.
 
 ## Version Bumping (interbump)
 
