@@ -13,6 +13,25 @@ import os
 import sqlite3
 from collections import defaultdict
 
+# Workflow-critical plugins that would appear "cold" by MCP signal alone
+# (they use the Skill tool, not MCP). Hard-exclude from disable candidates.
+# `interplug` (which absorbed retired `interdev`) and `interskill` are
+# skill-only authoring toolkits that use the Skill tool rather than MCP.
+HARD_EXCLUDE = frozenset({
+    "clavain",
+    "interflux",
+    "interspect",
+    "intersearch",
+    "interstat",
+    "beads",
+    "bd",
+    "intermem",
+    "interpath",
+    "interwatch",
+    "interplug",
+    "interskill",
+})
+
 
 def parse_frontmatter(text):
     if not text.startswith("---"):
@@ -28,13 +47,13 @@ def parse_frontmatter(text):
     return out
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--plugins-root", default=os.path.expanduser("~/.claude/plugins"))
     ap.add_argument("--db", default=os.path.expanduser("~/.claude/interstat/metrics.db"))
     ap.add_argument("--since-days", type=int, default=30)
     ap.add_argument("--out", default="-")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     # Dedup by (plugin, skill_name); prefer shortest path when multiple versions exist.
     # Path layouts:
@@ -132,13 +151,6 @@ def main():
                 usage[plugin] += calls
             elif tool == "Skill":
                 usage["_skill_invocations"] += calls
-
-    # Workflow-critical plugins that would appear "cold" by MCP signal alone
-    # (they use the Skill tool, not MCP). Hard-exclude from disable candidates.
-    HARD_EXCLUDE = {
-        "clavain", "interflux", "interspect", "intersearch", "interstat",
-        "beads", "bd", "intermem", "interpath", "interwatch", "interdev",
-    }
 
     rows = []
     for plugin, info in per_plugin.items():
