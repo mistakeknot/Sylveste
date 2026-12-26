@@ -1,3 +1,7 @@
+> [!NOTE]
+> [Alephspect](alephspect-vision.md), named **Elench** since 18 December 2026, succeeds Interspect as Sylveste's learning part.
+> Interspect's automatic collection has been frozen since 24 December 2026. Its stored data and manual corrections remain.
+
 # Interspect — Vision
 
 **Version:** 1.1
@@ -83,7 +87,7 @@ The key insight: automated signals don't replace human signals. They provide a d
 
 ### Graduated signal cost ordering
 
-The signal taxonomy above describes *what* signals exist. A complementary question is *when* to use each one. NetHack's item identification system — where players use cheap signals (appearance, price) before expensive ones (scroll of identify) — provides a useful framework: route to the cheapest signal that resolves the decision, escalating only when cheap signals are ambiguous. See `assess-identification-as-calibration.md` (an internal doc, not in the public tree) for a design assessment applying this pattern to Interspect's routing pipeline, and [docs/sylveste-vision.md § External Validation](./sylveste-vision.md#external-validation) for broader empirical grounding.
+The signal taxonomy above describes *what* signals exist. A complementary question is *when* to use each one. NetHack's item identification system — where players use cheap signals (appearance, price) before expensive ones (scroll of identify) — provides a useful framework: route to the cheapest signal that resolves the decision, escalating only when cheap signals are ambiguous. See `assess-identification-as-calibration.md` (an internal doc, not in the public tree) for a design assessment applying this pattern to Interspect's routing pipeline, and [docs/sylveste-vision.md § External Validation](https://github.com/mistakeknot/Sylveste/blob/b8f58819/docs/sylveste-vision.md#external-validation) for broader empirical grounding.
 
 ## How It Works
 

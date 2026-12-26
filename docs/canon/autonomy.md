@@ -13,7 +13,7 @@ The bare token `L3` is overloaded **five ways**: "human sets policy" (delegation
 | Scale | Range | Unit of measure | Who advances it | Live status lives in |
 |---|---|---|---|---|
 | **Human delegation ladder** | L0–L5 | How much authority the human delegates | Human, on demonstrated safety | [Below](#1-human-delegation-ladder-l0l5) |
-| **Capability mesh maturity** | M0–M4 | How mature one subsystem is | Evidence thresholds, per subsystem | [sylveste-vision.md § Current Mesh State](../sylveste-vision.md#current-mesh-state) |
+| **Capability mesh maturity** | M0–M4 | How mature one subsystem is | Evidence thresholds, per subsystem | [Vision v5.0 § Current Mesh State](https://github.com/mistakeknot/Sylveste/blob/b8f58819/docs/sylveste-vision.md#current-mesh-state) (April 2026; not carried into v6.2) |
 | **Lifecycle phase chain** | 9 or 7 phases | Where a single run is in its lifecycle | Gates + `ic run advance` | [`core/intercore/pkg/phase/phase.go`](../../core/intercore/pkg/phase/phase.go) |
 | **Discovery confidence tier** | High/Medium/Low/Discard | How confident scoring is in one discovery | Adaptive thresholds from human promote/dismiss | [Below](#4-discovery-confidence-tiers) |
 | **Roadmap track levels** | A/B/C : L1–L4 | How far one roadmap track has come | Observed exit criteria, never declared | [Below](#5-roadmap-track-levels-abc--l1l4) |
@@ -141,7 +141,7 @@ System-level trust = `min(maturity across M1+ mesh cells)`. Subsystems at M0 are
 
 Criticality tiers (inspired by aviation Design Assurance Levels) mean higher-consequence subsystems need more rigorous evidence at each level. Governance failure is critical; Coordination failure is medium.
 
-**Per-subsystem current M-levels live in exactly one place:** [`sylveste-vision.md` § Current Mesh State](../sylveste-vision.md#current-mesh-state). Do not copy that table.
+**Per-subsystem M-levels were last recorded in exactly one place:** [Vision v5.0 § Current Mesh State](https://github.com/mistakeknot/Sylveste/blob/b8f58819/docs/sylveste-vision.md#current-mesh-state) (April 2026). The v6.2 vision does not carry that table. Do not copy that table.
 
 > **M0–M4 is not a renamed L0–L4.** The retired ladder put the *entire system* at one level. The mesh lets each subsystem sit at a different level simultaneously. The difference is structural — multi-dimensional versus linear — not cosmetic.
 

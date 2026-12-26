@@ -21,7 +21,7 @@ This follows the target architecture in the [Sylveste vision](sylveste-vision.md
 ┌────────────────────────────┐ ┌───────▼────────┴──────────────┐
 │ Learning and model choice  │ │ Tools that run the agents     │
 │ Elench                     │ │ Claude Code · Codex           │
-│                            │ │ Antigravity · other hosts     │
+│ (learning loop planned)    │ │ Antigravity · other hosts     │
 └────────────────────────────┘ └───────────────────────────────┘
 ```
 
