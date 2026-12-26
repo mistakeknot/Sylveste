@@ -1,21 +1,46 @@
 # Sylveste Architecture
 
-> **Version:** 1.3 | **Last updated:** 2026-04-26
+> **Version:** 2.0 | **Last updated:** 2026-12-26
 
-## Six Pillars
+## Four Parts
 
-Sylveste is built from six pillars — major components that together form the platform:
+This follows the target architecture in the [Sylveste vision](sylveste-vision.md) (v6.2) and replaces the earlier "six pillars".
 
-| Pillar | Role |
-|--------|------|
-| **Intercore** | Orchestration kernel — the durable system of record |
-| **Clavain** | Agent OS — workflow policy and the reference agency |
-| **Skaffen** | Sovereign agent runtime — provider/tool loop and standalone execution |
-| **Interverse** | Companion plugins, each independently valuable. Count plugin manifests with `find interverse -maxdepth 3 -path '*/.claude-plugin/plugin.json' \| wc -l` |
-| **Autarch** | Application layer — TUI surfaces for kernel state |
-| **Interspect** | Adaptive profiler — the learning loop |
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Where you work                                               │
+│ Aleph · Citadel · T3 Code                                    │
+└───────┬──────────────────────────────────────▲───────────────┘
+        │ goals and decisions                  │ progress and questions
+┌───────▼──────────────────────────────────────┴───────────────┐
+│ Control and records                                          │
+│ Clavain · Beads · Alephcore                                  │
+└───────▲┊─────────────────────────────┬────────▲──────────────┘
+        ┊┊ planned: results out,       │ tasks  │ receipts
+        ┊▼ better routes back          │        │
+┌────────────────────────────┐ ┌───────▼────────┴──────────────┐
+│ Learning and model choice  │ │ Tools that run the agents     │
+│ Elench                     │ │ Claude Code · Codex           │
+│ (learning loop planned)    │ │ Antigravity · other hosts     │
+└────────────────────────────┘ └───────────────────────────────┘
+```
 
-Pillars describe *what* makes up Sylveste. The three-layer model below describes *how* they relate.
+| Part | Components | Works today | Planned |
+|------|------------|-------------|---------|
+| **Where you work** | Aleph, Citadel, T3 Code | Set goals, answer decision cards, follow progress | Start a job in one app and finish it in another; Aleph as a thin plugin on stock bb |
+| **Control and records** | Clavain, Beads, Alephcore | Workflow and review rules, tasks and owners, runs and receipts | One portable work record across clients |
+| **Learning and model choice** | Elench | Compares models and review results | Learns from past runs, tests better routes, and proposes changes as pull requests |
+| **Tools that run the agents** | Claude Code, Codex, Antigravity and other supported hosts | Run tasks and return receipts | Choose the machine and subscription for each job |
+
+**Names.** Packages keep the names they ship under until a rename ships. Alephcore ships as `intercore`, and its command is `ic`. Elench covers `interrank` and the successor to Interspect. The layer sections below use the shipped names.
+
+**Interspect is frozen.** Since 24 December 2026 it no longer collects sessions, copies kernel events or proposes routing changes. Stored data, manual corrections and existing exclusions remain.
+
+**Interverse** plugins are the earlier toolset. They remain installable, and only the ones still needed become separate components.
+
+**Autarch** is the repository that contains Citadel and older terminal dashboards. **Skaffen** is a small experimental agent for local models. Neither is one of the four parts.
+
+The four parts say what makes up Sylveste. The three layers below say how the code in this repository depends on itself.
 
 ## The Three-Layer Model
 
@@ -23,18 +48,16 @@ Pillars describe *what* makes up Sylveste. The three-layer model below describes
                         ┌──────────────────────────────┐
                         │         L3: Apps             │
                         │   Autarch (TUI dashboards)   │
-                        │   Bigend, Pollard, future    │
                         │                              │
                         │   Reads kernel state (L1)    │
                         │   Sends intents to OS (L2)   │
                         └──────────┬───────────────────┘
-                                   │ intents (start-run,
-                                   │ advance-run, override-gate,
-                                   │ submit-artifact)
+                                   │ intents (sprint.create,
+                                   │ sprint.advance, gate.enforce,
+                                   │ agent.dispatch)
                         ┌──────────▼───────────────────┐
                         │         L2: OS               │
                         │   Clavain (agent agency)     │
-                        │   Skaffen (agent runtime)    │
                         │   + Drivers (plugins)        │
                         │                              │
                         │   Maps domain concepts to    │
@@ -57,9 +80,9 @@ Pillars describe *what* makes up Sylveste. The three-layer model below describes
                         └──────────────────────────────┘
 
               ╔══════════════════════════════════════════╗
-              ║   Cross-cutting: Interspect (profiler)   ║
-              ║   Today: OS-layer changes only.          ║
-              ║   Kernel boundary softens with trust.    ║
+              ║   Cross-cutting: Interspect (frozen)     ║
+              ║   Successor: Elench (planned loop).      ║
+              ║   Proposes changes only as PRs.          ║
               ╚══════════════════════════════════════════╝
 ```
 
@@ -68,21 +91,23 @@ Pillars describe *what* makes up Sylveste. The three-layer model below describes
 | Layer | Component | Owns | Communicates via |
 |-------|-----------|------|------------------|
 | L1 Kernel | Intercore | Runs, phases, gates, events, dispatches, state, locks, sentinels, artifacts | CLI (`ic`) commands, exit codes |
-| L2 OS | Clavain + Skaffen + Drivers | Workflow semantics, sprint lifecycle, agent supervision, provider/tool runtime, brainstorm-to-ship pipeline | Calls L1 via `ic` CLI; consumes the generic bus plus typed evidence queries while the measurement read model is still converging |
+| L2 OS | Clavain + Drivers | Workflow semantics, sprint lifecycle, agent supervision, brainstorm-to-ship pipeline | Calls L1 via `ic` CLI; consumes the generic bus plus typed evidence queries while the measurement read model is still converging |
 | L3 Apps | Autarch (TUIs) | User-facing dashboards, visualizations | Reads L1 state via `ic` queries; sends intents to L2 |
-| Cross-cutting | Interspect | Observability, profiling, pattern detection | Consumes L1 event surfaces; today this includes `ic events tail`, `ic events list-review`, and `ic interspect query` rather than one fully unified stream. Writes only to L2 (OS config). Kernel boundary softens as trust is earned. |
+| Cross-cutting | Interspect (frozen) | Stored evidence, manual corrections and exclusions | No longer consumes L1 events or proposes changes. Its query commands still read stored data. Elench, its successor, is planned to read L1 and propose changes only as pull requests. |
 | Cross-cutting | Intermesh | Derived Agent Skills discovery, routing, and relationship resolution | Reads canonical `SKILL.md`/`intermesh.yaml` files through a standalone CLI; emits outcome-neutral receipts for Interspect. Does not write Intercore state. |
 
 ## Write-Path Contract
 
-All durable state flows through the kernel (L1). Higher layers do not write to the kernel's database directly.
+All durable **kernel** state (runs, phases, gates, events, dispatches) flows through L1. Higher layers do not write to the kernel's database directly.
+
+Citadel is separate. It keeps decision cards and picks in its own SQLite store and tells the thread that asked. Beads keeps tasks in its own database. Neither writes to the kernel.
 
 Current-state note: the generic event bus is not yet the full measurement-grade read model. Review payload fidelity, Interspect evidence, and the durable session/bead/run join still require additional surfaces beyond `ic events tail`. See `interspect-event-validity-and-outcome-attribution.md` (internal doc, not in the public tree).
 
 ```
   L3 ──intent──▶ L2 ──ic CLI──▶ L1 (SQLite)
                                     │
-  Interspect ◀──events──────────────┘ (read-only)
+  Elench ◀┈┈events┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┘ (planned, read-only)
 ```
 
 **Enforcement roadmap:**
@@ -97,31 +122,28 @@ Current-state note: the generic event bus is not yet the full measurement-grade 
 |-----------|-----------|---------|
 | L2 → L1 | `ic` CLI calls | `ic run advance <id>`, `ic gate check <id>` |
 | L1 → L2 | Event bus + typed evidence queries (pull) | `ic events tail <run> --consumer=hook-name`, `ic events list-review`, `ic interspect query` |
-| L3 → L2 | Intent protocol | `start-run`, `advance-run`, `override-gate`, `submit-artifact` |
+| L3 → L2 | Intent protocol | `sprint.create`, `sprint.advance`, `gate.enforce`, `agent.dispatch` |
 | L3 → L1 | Read-only queries | `ic run status <id> --json`, `ic state get ...` |
-| * → Interspect | Event consumption | Interspect consumes kernel event surfaces; today this is not one fully unified stream |
+| L1 → Elench | Event consumption (planned) | Read-only. Interspect, its predecessor, stopped copying kernel events on 24 December 2026 |
 | Hosts → Intermesh | Local CLI + canonical files | Host adapters request top candidates; Intermesh returns paths and emits route receipts without entering the kernel write path |
 
 ## Drivers (L2 Extensions)
 
 Drivers are Claude Code plugins that extend the OS layer. They are not a separate architectural layer.
 
-**Core drivers:** interflux (multi-agent review), interpath (artifact generation), interwatch (doc freshness), interlock (multi-agent coordination), interspect (profiling), intercore (kernel CLI).
+**Core drivers:** interflux (multi-agent review), interpath (artifact generation), interwatch (doc freshness), interlock (multi-agent coordination), intercore (kernel CLI).
 
 See [CLAUDE.md](../CLAUDE.md) for the full module list.
 
 ## Sprint Lifecycle
 
-The OS (L2) configures a 10-phase sprint lifecycle across 5 macro-stages:
+The kernel's [default chain](https://github.com/mistakeknot/intercore/blob/main/pkg/phase/phase.go) has nine phases:
 
 ```
-Discover          Design              Build          Ship         Reflect
-─────────── ──────────────────── ────────────── ──────────── ────────────
-brainstorm → brainstorm-reviewed → planned      → executing → shipping → reflect → done
-             strategized           plan-reviewed                          │
-                                                                    gate: artifact
-                                                                    required
+brainstorm → brainstorm-reviewed → strategized → planned → executing → review → polish → reflect → done
 ```
+
+Clavain can stamp a different chain when it creates a run.
 
 The kernel (L1) walks the phase chain, evaluates gates, and records events. The OS defines which phases exist and what they mean. Custom chains are supported for non-sprint workflows.
 
@@ -135,8 +157,8 @@ The kernel (L1) walks the phase chain, evaluates gates, and records events. The 
 
 ## References
 
-- [Intercore Vision](core/intercore/docs/product/intercore-vision.md) — kernel design and roadmap
-- [Clavain Vision](os/Clavain/docs/clavain-vision.md) — OS layer design and workflow
-- [Autarch Vision](apps/Autarch/docs/autarch-vision.md) — apps layer and TUI strategy
+- [Intercore Vision](https://github.com/mistakeknot/intercore/blob/main/docs/product/intercore-vision.md) — kernel design and roadmap
+- [Clavain Vision](https://github.com/mistakeknot/Clavain/blob/main/docs/clavain-vision.md) — OS layer design and workflow
+- [Autarch Vision](https://github.com/mistakeknot/Autarch/blob/main/docs/autarch-vision.md) — apps layer and TUI strategy
 - [Sylveste Vision](sylveste-vision.md) — project overview and adoption ladder
-- [Compatibility Contract](core/intercore/COMPATIBILITY.md) — stability guarantees for external consumers
+- [Compatibility Contract](https://github.com/mistakeknot/intercore/blob/main/COMPATIBILITY.md) — stability guarantees for external consumers

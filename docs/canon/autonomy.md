@@ -13,8 +13,8 @@ The bare token `L3` is overloaded **five ways**: "human sets policy" (delegation
 | Scale | Range | Unit of measure | Who advances it | Live status lives in |
 |---|---|---|---|---|
 | **Human delegation ladder** | L0–L5 | How much authority the human delegates | Human, on demonstrated safety | [Below](#1-human-delegation-ladder-l0l5) |
-| **Capability mesh maturity** | M0–M4 | How mature one subsystem is | Evidence thresholds, per subsystem | [sylveste-vision.md § Current Mesh State](../sylveste-vision.md#current-mesh-state) |
-| **Lifecycle phase chain** | 9 or 7 phases | Where a single run is in its lifecycle | Gates + `ic run advance` | [`core/intercore/pkg/phase/phase.go`](../../core/intercore/pkg/phase/phase.go) |
+| **Capability mesh maturity** | M0–M4 | How mature one subsystem is | Evidence thresholds, per subsystem | [Vision v5.0 § Current Mesh State](https://github.com/mistakeknot/Sylveste/blob/b8f58819/docs/sylveste-vision.md#current-mesh-state) (April 2026; not carried into v6.2) |
+| **Lifecycle phase chain** | 9 or 7 phases | Where a single run is in its lifecycle | Gates + `ic run advance` | [`core/intercore/pkg/phase/phase.go`](https://github.com/mistakeknot/intercore/blob/main/pkg/phase/phase.go) |
 | **Discovery confidence tier** | High/Medium/Low/Discard | How confident scoring is in one discovery | Adaptive thresholds from human promote/dismiss | [Below](#4-discovery-confidence-tiers) |
 | **Roadmap track levels** | A/B/C : L1–L4 | How far one roadmap track has come | Observed exit criteria, never declared | [Below](#5-roadmap-track-levels-abc--l1l4) |
 | **~~v4.0 capability ladder~~** | ~~L0–L4~~ | *Retired 2026-04-11* | — | [Below](#6-retired-the-v40-capability-ladder-l0l4) |
@@ -141,7 +141,7 @@ System-level trust = `min(maturity across M1+ mesh cells)`. Subsystems at M0 are
 
 Criticality tiers (inspired by aviation Design Assurance Levels) mean higher-consequence subsystems need more rigorous evidence at each level. Governance failure is critical; Coordination failure is medium.
 
-**Per-subsystem current M-levels live in exactly one place:** [`sylveste-vision.md` § Current Mesh State](../sylveste-vision.md#current-mesh-state). Do not copy that table.
+**Per-subsystem M-levels were last recorded in exactly one place:** [Vision v5.0 § Current Mesh State](https://github.com/mistakeknot/Sylveste/blob/b8f58819/docs/sylveste-vision.md#current-mesh-state) (April 2026). The v6.2 vision does not carry that table. Do not copy that table.
 
 > **M0–M4 is not a renamed L0–L4.** The retired ladder put the *entire system* at one level. The mesh lets each subsystem sit at a different level simultaneously. The difference is structural — multi-dimensional versus linear — not cosmetic.
 
@@ -149,7 +149,7 @@ Criticality tiers (inspired by aviation Design Assurance Levels) mean higher-con
 
 **Measures:** where a single run sits in its lifecycle. **Advanced by:** gate evaluation plus `ic run advance`. Not a trust or maturity scale at all — a run at phase `executing` says nothing about delegation level or subsystem maturity.
 
-**Source of truth:** [`core/intercore/pkg/phase/phase.go`](../../core/intercore/pkg/phase/phase.go). The chain is data, not doctrine — it is configurable per run via an explicit `phases` array stamped at creation.
+**Source of truth:** [`core/intercore/pkg/phase/phase.go`](https://github.com/mistakeknot/intercore/blob/main/pkg/phase/phase.go). The chain is data, not doctrine — it is configurable per run via an explicit `phases` array stamped at creation.
 
 **Default chain (9 phases)** — used when a run has no explicit phases column:
 
@@ -283,9 +283,9 @@ The failure mode this table prevents: concluding that unsupervised subsystems (a
 ## Cross-references
 
 - [`PHILOSOPHY.md` § Earned Authority](../../PHILOSOPHY.md) — why trust is progressive and evidence-based
-- [`docs/sylveste-vision.md` § The Capability Mesh](../sylveste-vision.md) — live per-subsystem maturity and the dependency DAG
-- [`os/Clavain/docs/clavain-vision.md`](../../os/Clavain/docs/clavain-vision.md) — how the OS applies these at runtime (event reactor, discovery policy)
-- [`core/intercore/pkg/phase/phase.go`](../../core/intercore/pkg/phase/phase.go) — phase chains as code
+- [Vision v5.0 § The Capability Mesh](https://github.com/mistakeknot/Sylveste/blob/b8f58819/docs/sylveste-vision.md) (April 2026) — last recorded per-subsystem maturity and the dependency DAG
+- [`os/Clavain/docs/clavain-vision.md`](https://github.com/mistakeknot/Clavain/blob/main/docs/clavain-vision.md) — how the OS applies these at runtime (event reactor, discovery policy)
+- [`core/intercore/pkg/phase/phase.go`](https://github.com/mistakeknot/intercore/blob/main/pkg/phase/phase.go) — phase chains as code
 - [`docs/roadmap-v1.md`](../roadmap-v1.md) — the A/B/C track ladders and version gates
 - [`docs/solutions/patterns/cross-document-philosophy-alignment-20260227.md`](../solutions/patterns/cross-document-philosophy-alignment-20260227.md) — the alignment method, including why historical artifacts are never rewritten
 
