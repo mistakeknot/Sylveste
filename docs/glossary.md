@@ -59,7 +59,7 @@ These parts replace the earlier "six pillars" (Intercore, Clavain, Skaffen, Inte
 | **Gurgeh** | TUI-first PRD generation and validation tool. |
 | **Coldwine** | Task orchestration for human-AI collaboration. |
 | **Pollard** | General-purpose research intelligence (tech, medicine, law, economics). |
-| **Intent** | A high-level action request from L3 to L2 (e.g., start-run, advance-run, override-gate, submit-artifact). Apps express intents; the OS translates them to kernel operations. |
+| **Intent** | A high-level action request from L3 to L2 (`sprint.create`, `sprint.advance`, `gate.enforce`, `agent.dispatch`). Apps express intents; the OS translates them to kernel operations. |
 
 ## Cross-Cutting
 
@@ -67,7 +67,7 @@ These parts replace the earlier "six pillars" (Intercore, Clavain, Skaffen, Inte
 |------|------------|
 | **Interspect** | The earlier profiler, frozen since 24 December 2026. It no longer consumes kernel events or proposes changes. Stored data, manual corrections and existing exclusions remain. Cross-cutting, not a layer. |
 | **Elench** | The learning and model-choice part, and Interspect's successor. Compares models and review results today. Planned: learn from past runs and propose changes as pull requests. |
-| **Write-path contract** | The invariant that all durable state flows through the kernel (L1). Higher layers call `ic` CLI commands — they never write to the database directly. |
+| **Write-path contract** | The invariant that all durable kernel state (runs, phases, gates, events, dispatches) flows through the kernel (L1). Higher layers call `ic` CLI commands — they never write to the kernel's database directly. Citadel and Beads keep their own data in their own databases. |
 | **Host adapter** | Platform integration layer (Claude Code plugin interface, Codex CLI, bare shell). Not a companion plugin. |
 | **Dispatch driver** | Agent execution backend (Claude CLI, Codex CLI, container runtime) — the runtime that executes a dispatch. |
 

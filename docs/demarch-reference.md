@@ -24,8 +24,13 @@ Modules in this repository, by architectural role.
 | Module | What It Does |
 |--------|-------------|
 | **intercore** | Orchestration kernel, now called Alephcore — runs, phases, gates, dispatches, events, state, locks |
-| **interspect** | Earlier profiler, frozen since 24 December 2026; Elench is its successor |
 | **intermute** | Multi-agent coordination service (Go) — message routing between agents |
+
+### Cross-cutting (no layer)
+
+| Module | What It Does |
+|--------|-------------|
+| **interspect** | Earlier profiler, frozen since 24 December 2026; Elench is its successor |
 
 ### Operating System (L2)
 
@@ -70,7 +75,7 @@ Model routing operates at three stages, each building on the one below:
 
 Sylveste is adoptable incrementally — one step at a time. Each step adds capability on top of the previous:
 
-**Step 1: Interverse (one driver).** Install a single companion plugin (interflux for code review, tldr-swinton for code context). Works in vanilla Claude Code. Nothing else is required.
+**Step 1: Interverse (one driver).** Install a single companion plugin (`pollard` for code review, from the interflux repository, or `tldr-swinton` for code context). Works in vanilla Claude Code. No other Sylveste components are required.
 
 **Step 2: Clavain (OS).** Install Clavain for the sprint workflow, quality gates, and brainstorm→ship lifecycle. Drivers are auto-discovered and integrated.
 

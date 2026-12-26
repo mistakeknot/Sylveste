@@ -18,7 +18,7 @@ Sylveste is the physical monorepo for the open-source autonomous software develo
 | **Driver** | A companion plugin (part of the Interverse toolset) that extends Clavain with one capability. Also called "companion plugin." |
 | **Marketplace** | The `interagency-marketplace` registry at `core/marketplace/` — JSON catalog of all published plugins. |
 | **Skaffen** | Small experimental agent for local models — standalone Go binary with an OODARC agent loop and TUI (via masaq). L2, peers with Clavain. Not one of the four parts. |
-| **Interspect** | Frozen since 24 December 2026: it no longer collects sessions, copies kernel events or proposes routing changes. Stored data, manual corrections and existing exclusions remain. Cross-cutting (not a layer). Elench is its successor. Current measurement caveats are documented in `interspect-event-validity-and-outcome-attribution.md` (internal doc, not in the public tree). |
+| **Interspect** | Frozen since 24 December 2026: it no longer collects sessions, copies kernel events or proposes routing changes. Stored data, manual corrections and existing exclusions remain. Cross-cutting (not a layer). Elench is its successor. |
 
 ## Directory Layout
 

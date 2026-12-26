@@ -14,6 +14,19 @@ def page(rel):
     return (WIKI / rel).read_text()
 
 
+def table(text, header):
+    """Every row of the one markdown table that starts with this header."""
+    lines = text.splitlines()
+    starts = [i for i, line in enumerate(lines) if line.startswith(header)]
+    assert len(starts) == 1, f"expected one table headed {header}"
+    rows = []
+    for line in lines[starts[0] + 2:]:
+        if not line.startswith("|"):
+            break
+        rows.append([cell.strip().strip("*") for cell in line.strip("|").split("|")])
+    return rows
+
+
 def layout_rows(text):
     """(path, project, notes) for each module row of a markdown table."""
     return re.findall(r"^\| `([^`]+)` \| ([^|]*?) \| (.*) \|$", text, flags=re.M)
@@ -29,19 +42,17 @@ def test_part_names_and_layers_match_sources():
     assert len(names) == count
     text = page("architecture/parts.md")
     assert f"Sylveste has {count} parts" in text
-    # docs/architecture.md owns the components of each part.
-    row = r"^\| \*{0,2}([^|*]+?)\*{0,2} \| ([^|]+?) \|"
-    doc = (ROOT / "docs" / "architecture.md").read_text().split("## The Three-Layer Model")[0]
-    want = [r for r in re.findall(row, doc, flags=re.M) if r[0] in names]
-    got = [r for r in re.findall(row, text, flags=re.M) if r[0] in names]
+    # docs/architecture.md owns the components of each part. Whole tables are
+    # compared, so an extra or repeated row fails too.
+    doc = (ROOT / "docs" / "architecture.md").read_text()
+    want = [r[:2] for r in table(doc, "| Part | Components |")]
     assert [r[0] for r in want] == names
-    assert got == want
+    assert table(text, "| Part | Components |") == want
     # Layers: the glossary defines L1/L2/L3; Skaffen is "L2" in its own entry.
-    layers = {"Intercore": "L1", "Clavain": "L2", "Skaffen": "L2", "Interverse": "L2", "Autarch": "L3", "Interspect": "cross-cutting"}
+    layers = [("Intercore", "L1"), ("Clavain", "L2"), ("Interverse", "L2"), ("Skaffen", "L2"), ("Autarch", "L3"), ("Interspect", "cross-cutting")]
     assert "L1 (Kernel/Intercore)" in ARCH and "L2 (OS/Clavain + Drivers/Interverse)" in ARCH and "L3 (Apps/Autarch)" in ARCH
     assert re.search(r"Skaffen\*\* \| .*L2", ARCH) and "Cross-cutting (not a layer)" in ARCH
-    for name, layer in layers.items():
-        assert re.search(rf"^\| {name} \| {re.escape(layer)} \|", text, flags=re.M), f"parts.md has the wrong layer for {name}"
+    assert [tuple(r[:2]) for r in table(text, "| Project | Layer |")] == layers
 
 
 def test_layout_table_matches_architecture_doc():
