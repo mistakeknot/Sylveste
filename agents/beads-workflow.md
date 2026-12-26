@@ -13,7 +13,7 @@ All work is tracked at the **Sylveste root level** using the monorepo `.beads/` 
 
 Beads use a two-dimensional label system. Backfill/apply with `scripts/backfill-bead-labels.py`.
 
-**Module labels** (`mod:<name>`) — which pillar/subproject the bead belongs to:
+**Module labels** (`mod:<name>`) — which project or subproject the bead belongs to:
 ```bash
 # Generate current list:
 (echo "mod:clavain mod:sylveste mod:autarch mod:intercom mod:interspect mod:tldrs"; \

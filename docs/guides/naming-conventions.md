@@ -1,6 +1,6 @@
 # Naming Conventions
 
-How modules, pillars, and standalone components are named in Sylveste.
+How modules, top-level projects, and standalone components are named in Sylveste.
 
 ## The Rule
 
@@ -10,7 +10,7 @@ Examples: *Syl-veste*, *Clav-ain*, *Grid-fire*, *Au-tarch*.
 
 ## Two Naming Tiers
 
-### Proper nouns (pillars, standalone infrastructure)
+### Proper nouns (top-level projects, standalone infrastructure)
 
 Drawn from science fiction — specifically the canon of authors whose work explores governance, autonomy, identity, memory, and posthuman systems:
 
@@ -24,7 +24,7 @@ Drawn from science fiction — specifically the canon of authors whose work expl
 | **Alastair Reynolds** | (also) House of Suns, Poseidon's Children — deep time, settling |
 | **China Mieville** | Bas-Lag, Embassytown — protocols, negotiation, alien cognition |
 
-These names are **capitalized** as proper nouns. They get their own repos, their own identity. They name things that have architectural weight — pillars, layers, or paradigm-level infrastructure.
+These names are **capitalized** as proper nouns. They get their own repos, their own identity. They name things that have architectural weight — top-level projects, layers, or paradigm-level infrastructure.
 
 **Current proper nouns:**
 
@@ -34,12 +34,14 @@ These names are **capitalized** as proper nouns. They get their own repos, their
 | **Clavain** | Reynolds — Nevil Clavain (protagonist) | L2 OS / workflow agency |
 | **Autarch** | Wolfe — The Autarch (Book of the New Sun) | L3 TUI application |
 | **Gridfire** | Banks — gridfire weapon (Consider Phlebas) | Cybernetic composition layer (brainstorm) |
-| **Interspect** | Original coinage (inter- + inspect/introspect) | Cross-cutting profiler |
-| **Intercore** | Original coinage (inter- + core) | L1 orchestration kernel |
+| **Elench** | Banks — the Zetetic Elench (Excession) | Learning and model choice |
+| **Interspect** | Original coinage (inter- + inspect/introspect) | Earlier profiler, frozen; Elench is its successor |
+| **Alephcore** | Aleph + core | L1 orchestration kernel; the new name for Intercore |
+| **Intercore** | Original coinage (inter- + core) | Alephcore's shipped package name |
 | **Interverse** | Original coinage (inter- + universe) | The plugin ecosystem |
 | **Zaka** | Banks — Cheradenine Zakalwe (Use of Weapons) | L2 universal CLI agent driver (tmux steering) |
 | **Alwe** | Banks — Zakalwe (Use of Weapons) | L2 universal agent observation layer (CASS + MCP) |
-| **Skaffen** | Banks — Skaffen-Amtiskaw (Use of Weapons) | L2 sovereign agent runtime |
+| **Skaffen** | Banks — Skaffen-Amtiskaw (Use of Weapons) | Small experimental agent for local models |
 | **Ockham** | Palmer — Ockham Saneer (Terra Ignota) | L2 factory governor |
 
 ### `inter-*` modules (plugins, companions, SDK)
@@ -53,7 +55,7 @@ Bad: `interdbsync`, `interllmgw`, `interCfg`
 
 ## How to Pick a Name
 
-**For a new pillar or standalone component:**
+**For a new top-level project or standalone component:**
 
 1. Two syllables, from the SF canon above
 2. The name should *feel* right for the thing — evocative, not a literal mapping

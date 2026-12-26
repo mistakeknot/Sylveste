@@ -2,7 +2,7 @@
 
 The figures on these pages are verified by `tests/test_wiki_facts.py`:
 
-- the six pillar names match the glossary in `agents/architecture.md`;
+- the four part names and their components match `docs/architecture.md`, and the part names and layers match the glossary in `agents/architecture.md`;
 - the directory-layout table matches the module table in `agents/architecture.md`;
 - the dependency-chain block matches the one in `agents/architecture.md`;
 - the plugin count and the plugin table (names, versions, capability counts) match `ARCHITECTURE.json`;

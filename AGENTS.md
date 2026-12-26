@@ -1,6 +1,6 @@
 # Sylveste — Agent Development Guide
 
-Open-source autonomous software development agency platform. Six pillars (Intercore, Clavain, Skaffen, Interverse, Autarch, Interspect) across three layers (L1 kernel, L2 OS, L3 apps). 66 Interverse plugin manifests, 19 with MCP servers.
+Open-source autonomous software development agency platform. Four parts: where you work (Aleph, Citadel, T3 Code), control and records (Clavain, Beads, Alephcore), learning and model choice (Elench), and the tools that run the agents (Claude Code, Codex, Antigravity). The code in this repository has three layers (L1 kernel, L2 OS, L3 apps). 66 Interverse plugin manifests, 19 with MCP servers.
 
 ## Quick Reference
 
@@ -32,7 +32,7 @@ bd backup && bash .beads/push.sh && git push  # Complete work after commit
 
 ## Conventions
 
-**Naming:** All module names are lowercase (`interflux`, `intermute`). Exceptions (proper nouns): Clavain, Interverse, Sylveste, Autarch, Interspect, Intercore, Skaffen, Zaka, Alwe, Ockham, Sonnerie. GitHub repos: `github.com/mistakeknot/<name>`. Pillar directories use proper casing (`os/Clavain/`, `apps/Autarch/`). Never create lowercase duplicates — causes triple-loading. See also [CONVENTIONS.md](CONVENTIONS.md) for artifact paths.
+**Naming:** All module names are lowercase (`interflux`, `intermute`). Exceptions (proper nouns): Aleph, Alephcore, Citadel, Elench, Clavain, Interverse, Sylveste, Autarch, Interspect, Intercore, Skaffen, Zaka, Alwe, Ockham, Sonnerie. GitHub repos: `github.com/mistakeknot/<name>`. Alephcore still ships as `intercore`; keep shipped package, command and directory names until a rename ships. Top-level project directories use proper casing (`os/Clavain/`, `apps/Autarch/`). Never create lowercase duplicates — causes triple-loading. See also [CONVENTIONS.md](CONVENTIONS.md) for artifact paths.
 
 **Plugin collisions:** Claude Code autodiscovers all `.claude-plugin/plugin.json` in the monorepo. One canonical owner per command/skill — when extracted from Clavain, remove from Clavain's plugin.json. Extracted plugins own their domain. Delegation facades (namespaced commands like `interwatch:watch`) are safe.
 

@@ -2,20 +2,20 @@
 
 > Canonical terminology for the Sylveste platform. When terms are used differently across documents, this glossary defines the correct usage. See [architecture.md](architecture.md) for the 3-layer model diagram.
 
-## Pillars
+## Parts
 
-Sylveste has six pillars — the major components that make up the platform:
+Sylveste has four parts. [architecture.md](architecture.md) describes what works in each and what is planned.
 
-| Pillar | What it is | Layer |
-|--------|-----------|-------|
-| **Intercore** | Orchestration kernel — runs, phases, gates, dispatches, events. The durable system of record. | L1 (Kernel) |
-| **Clavain** | Agent OS — workflow policy, sprint lifecycle, model routing, agent dispatch. The reference agency. | L2 (OS) |
-| **Skaffen** | Sovereign agent runtime — standalone provider/tool loop and execution substrate. | L2 (OS) |
-| **Interverse** | Companion plugins, each wrapping one capability. Independently installable. Count plugin manifests with `find interverse -maxdepth 3 -path '*/.claude-plugin/plugin.json' \| wc -l`. | L2 (Drivers) |
-| **Autarch** | Application layer — TUI tools (Bigend, Gurgeh, Coldwine, Pollard). | L3 (Apps) |
-| **Interspect** | Adaptive profiler — reads kernel events, proposes OS configuration changes. The learning loop. | Cross-cutting |
+| Part | Components | State |
+|------|------------|-------|
+| **Where you work** | Aleph, Citadel, T3 Code | Works today |
+| **Control and records** | Clavain, Beads, Alephcore (ships as `intercore`) | Works today |
+| **Learning and model choice** | Elench (covers `interrank` and the successor to Interspect) | Compares models and review results today; the learning loop is planned |
+| **Tools that run the agents** | Claude Code, Codex, Antigravity and other supported hosts | Works today |
 
-"Pillar" is the organizational term for major components. "Layer" (L1/L2/L3) describes the architectural dependency hierarchy between them. Use "pillar" when listing what Sylveste is made of; use "layer" when discussing how components interact, write-path contracts, or survival properties.
+"Part" says what Sylveste is made of. "Layer" (L1/L2/L3) says how the code in this repository depends on itself: Intercore is L1, Clavain and its drivers are L2, Autarch is L3. Use "part" when listing what Sylveste is made of; use "layer" when discussing how components interact, write-path contracts, or survival properties.
+
+These parts replace the earlier "six pillars" (Intercore, Clavain, Skaffen, Interverse, Autarch, Interspect). Intercore is now called Alephcore. Interverse plugins are the earlier toolset and remain installable. Skaffen is a small experimental agent for local models. Autarch is the repository that contains Citadel and older terminal dashboards. Interspect is frozen, and Elench is its successor.
 
 ## Kernel (L1 — Intercore)
 
@@ -59,14 +59,15 @@ Sylveste has six pillars — the major components that make up the platform:
 | **Gurgeh** | TUI-first PRD generation and validation tool. |
 | **Coldwine** | Task orchestration for human-AI collaboration. |
 | **Pollard** | General-purpose research intelligence (tech, medicine, law, economics). |
-| **Intent** | A high-level action request from L3 to L2 (e.g., start-run, advance-run, override-gate, submit-artifact). Apps express intents; the OS translates them to kernel operations. |
+| **Intent** | A high-level action request from L3 to L2 (`sprint.create`, `sprint.advance`, `gate.enforce`, `agent.dispatch`). Apps express intents; the OS translates them to kernel operations. |
 
 ## Cross-Cutting
 
 | Term | Definition |
 |------|------------|
-| **Interspect** | Adaptive profiler that consumes kernel events and proposes OS configuration changes. Today: modifies only the OS layer. The kernel boundary is a trust threshold that softens as trust is earned (see PHILOSOPHY.md § Earned Authority). Cross-cutting, not a layer. |
-| **Write-path contract** | The invariant that all durable state flows through the kernel (L1). Higher layers call `ic` CLI commands — they never write to the database directly. |
+| **Interspect** | The earlier profiler, frozen since 24 December 2026. It no longer consumes kernel events or proposes changes. Stored data, manual corrections and existing exclusions remain. Cross-cutting, not a layer. |
+| **Elench** | The learning and model-choice part, and Interspect's successor. Compares models and review results today. Planned: learn from past runs and propose changes as pull requests. |
+| **Write-path contract** | The invariant that all durable kernel state (runs, phases, gates, events, dispatches) flows through the kernel (L1). Higher layers call `ic` CLI commands — they never write to the kernel's database directly. Citadel and Beads keep their own data in their own databases. |
 | **Host adapter** | Platform integration layer (Claude Code plugin interface, Codex CLI, bare shell). Not a companion plugin. |
 | **Dispatch driver** | Agent execution backend (Claude CLI, Codex CLI, container runtime) — the runtime that executes a dispatch. |
 
@@ -100,5 +101,4 @@ The OS (Clavain) and kernel (Intercore) both use 9-phase chains, but with differ
 | "interphase" (for new code) | `ic gate`, `ic run` | interphase is a legacy compatibility shim; new code should call intercore directly |
 | "workflow engine" | kernel, orchestration kernel | Intercore provides primitives, not a workflow DSL |
 | "API" (for intercore v1) | CLI surface | There is no Go library API in v1; the CLI is the contract |
-| "component" (for top-level) | pillar | Intercore, Clavain, Interverse, Autarch, and Interspect are pillars; "component" is vague |
-| "pillar" (for sub-modules) | driver, companion plugin, tool | Pillars are only the 5 top-level entries; interflux, interlock, etc. are drivers |
+| "pillar", "six pillars" | part | Sylveste has four parts; the pillars were an earlier description |

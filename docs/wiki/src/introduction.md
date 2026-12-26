@@ -11,7 +11,7 @@ repository `README.md`; for contribution rules see `CONTRIBUTING.md` and
 
 Sources of truth, in order:
 
-1. `agents/architecture.md` for pillars, layers, directory layout and dependency chains.
+1. `agents/architecture.md` for parts, layers, directory layout and dependency chains.
 2. `ARCHITECTURE.json` for the generated plugin map.
 3. `MISSION.md` and `PHILOSOPHY.md` for intent.
 
