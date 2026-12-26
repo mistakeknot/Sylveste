@@ -1,5 +1,5 @@
 > [!NOTE]
-> [Alephspect](alephspect-vision.md), named **Elench** since 18 December 2026, succeeds Interspect as Sylveste's learning part.
+> [Elench](alephspect-vision.md) succeeds Interspect as Sylveste's learning part.
 > Interspect's automatic collection has been frozen since 24 December 2026. Its stored data and manual corrections remain.
 
 # Interspect — Vision
@@ -7,7 +7,7 @@
 **Version:** 1.1
 **Date:** 2026-03-13
 **Status:** Active
-**Implementation detail:** [core/intercore/docs/product/interspect-vision.md](../core/intercore/docs/product/interspect-vision.md)
+**Implementation detail:** [core/intercore/docs/product/interspect-vision.md](https://github.com/mistakeknot/intercore/blob/main/docs/product/interspect-vision.md)
 
 ---
 
@@ -161,4 +161,4 @@ Phase 2 is partially shipped: the routing override chain (F1-F5) landed in March
 
 ---
 
-*Implementation detail (SQLite schema, overlay file format, hook integration, command reference): [core/intercore/docs/product/interspect-vision.md](../core/intercore/docs/product/interspect-vision.md). Roadmap and bead tracking: [core/intercore/docs/product/interspect-roadmap.md](../core/intercore/docs/product/interspect-roadmap.md).*
+*Implementation detail (SQLite schema, overlay file format, hook integration, command reference): [core/intercore/docs/product/interspect-vision.md](https://github.com/mistakeknot/intercore/blob/main/docs/product/interspect-vision.md). Roadmap and bead tracking: [core/intercore/docs/product/interspect-roadmap.md](https://github.com/mistakeknot/intercore/blob/main/docs/product/interspect-roadmap.md).*

@@ -1,12 +1,12 @@
-# Alephspect — Vision
+# Elench — Vision
 
-**Version:** 2.2 · **Date:** 2026-12-18  
-**Role:** Modular retrospective and learning component of the `Alephverse` (canonical public name for `Interspect`; preserves existing `.clavain/interspect` paths, hooks, and legacy entry points until active consumers migrate. See [docs/interspect-vision.md](interspect-vision.md) for the historical v1 vision).
+**Version:** 2.2 · **Date:** 2026-12-18<br>
+**Role:** Sylveste's learning and model-choice part. It succeeds `Interspect` and keeps the existing `.clavain/interspect` paths and legacy entry points until their callers move. See [docs/interspect-vision.md](interspect-vision.md) for the earlier vision.
 
 ---
 
 > [!NOTE]
-> **Names.** Since 18 December 2026, **Elench** is the name for the learning and model-choice part. It covers both Alephspect and Alephrank below. Packages keep the names they ship under: `interspect`, `interrank`, and `intercore` for Alephcore.
+> **Names.** Since 18 December 2026, **Elench** is the one name for the learning and model-choice part. Earlier drafts called its two halves Alephspect and Alephrank. Packages keep the names they ship under: `interspect`, `interrank`, and `intercore` for Alephcore.
 
 ## The Problem
 
@@ -14,13 +14,21 @@ Agent harnesses accumulate scar tissue quickly: workaround rules outlive the mod
 
 ---
 
-## What Alephspect Does
+## What Works Today
 
-**Alephspect** reads durable execution, verification, and intervention facts from `Alephcore` (fed by `Alephstat`, Beads, and Clavain receipts) and produces **diagnostics and PR-only improvement proposals**:
+- Comparing models from benchmark snapshots (`interrank`).
+- Read-only, offline reports on past reviews (Clavain's Elench metrics).
+- Reading stored Interspect evidence and recording manual corrections. Interspect's automatic collection has been frozen since 24 December 2026.
 
-1. **Quality, disagreement & defect census:** Tracks first-pass acceptance, rounds-to-pass, post-merge defect escapes, and **actual reviewer disagreement rates** (measuring whether cross-lab reviewers genuinely catch uncorrelated failures rather than assuming independence from lab labels).
-2. **Weekly friction digest & harness pruning:** Classifies every human intervention (`product_judgment` vs. `policy_collision`, `stale_owner`, `lock/harness_bug`, `ceremony_overhead`) and proposes **PR-only deletions** of obsolete rules, packet bloat, and repeating deterministic failure loops.
-3. **Prospective route & review hypotheses:** Nominates candidate routing, caching, or review-tier changes for `Alephrank` to validate through **prospective matched comparisons** against the incumbent before any policy change is merged.
+Nothing below runs on its own yet, and nothing changes routing by itself.
+
+## What Elench Is Meant to Do (Planned)
+
+**Elench** will read durable execution, verification, and intervention facts from `Alephcore` (fed by `Alephstat`, Beads, and Clavain receipts) and produce **diagnostics and PR-only improvement proposals**:
+
+1. **Quality, disagreement & defect census:** Track first-pass acceptance, rounds-to-pass, post-merge defect escapes, and **actual reviewer disagreement rates** (measuring whether cross-lab reviewers genuinely catch uncorrelated failures rather than assuming independence from lab labels).
+2. **Weekly friction digest & harness pruning:** Classify every human intervention (`product_judgment` vs. `policy_collision`, `stale_owner`, `lock/harness_bug`, `ceremony_overhead`) and propose **PR-only deletions** of obsolete rules, packet bloat, and repeating deterministic failure loops.
+3. **Prospective route & review hypotheses:** Nominate candidate routing, caching, or review-tier changes to validate through **prospective matched comparisons** against the incumbent before any policy change is merged.
 
 ---
 
@@ -28,10 +36,10 @@ Agent harnesses accumulate scar tissue quickly: workaround rules outlive the mod
 
 All metrics key on `(work_id, request_key, target_ref)` (`revision_sha` for git work; `(target, account, preconditions, post_state)` for browser/device/SaaS work):
 
-1. **North Star — Accepted outcomes per human-attention hour:**  
-   `independently_accepted_outcomes / measured_human_hours`  
+1. **North Star — Accepted outcomes per human-attention hour:**<br>
+   `independently_accepted_outcomes / measured_human_hours`<br>
    *(Independently accepted = passed ratified acceptance criteria verified outside the implementer; merged alone does not count.)*
-2. **Coordination burden (tracked separately — never mixed into hours):**  
+2. **Coordination burden (tracked separately — never mixed into hours):**<br>
    `human_interventions / independently_accepted_outcome`, broken down by intervention taxonomy.
 3. **Stage cycle time:** `T_queue`, `T_preflight`, `T_build`, `T_verify`, `T_rework`, `T_human_wait`.
 4. **Resource & cache efficiency:** `Build : Verify : Coord` token share, `cached_in / total_in`, and subscription weekly burn-pace impact.
@@ -40,11 +48,11 @@ All metrics key on `(work_id, request_key, target_ref)` (`revision_sha` for git 
 
 ---
 
-## Signal Maturity (`S0–S2`, Distinct from Autonomy `L0–L5`)
+## Planned Signal Maturity (`S0–S2`, Distinct from Autonomy `L0–L5`)
 
 - **S0 — Observe (Read-Only):** Collect structured receipts and answer *"what happened, what failed, and why did the human intervene?"* in seconds. Zero proposals or edits.
 - **S1 — Diagnose & Propose (PR-Only):** Emit weekly friction digests, defect/disagreement censuses, and **PR-only** rule deletions, packet-cache fixes, or config overlays gated by simple counting thresholds (e.g., ≥3 sessions, ≥2 projects, repeated root cause).
-- **S2 — Prospectively Validated Proposals (PR-Only):** Use historical replay only to filter bad ideas, then require **prospective matched comparisons** on comparable real work (via `Alephrank`) showing lower human attention or cost without higher defect escapes before proposing a reversible policy PR.
+- **S2 — Prospectively Validated Proposals (PR-Only):** Use historical replay only to filter bad ideas, then require **prospective matched comparisons** on comparable real work showing lower human attention or cost without higher defect escapes before proposing a reversible policy PR.
 
 *(Autonomous live self-application is explicitly **out of scope** for v2.2. Reconsider only if controlled evidence shows human-reviewed PR merges themselves become the primary bottleneck.)*
 

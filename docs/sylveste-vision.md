@@ -1,13 +1,13 @@
 # Sylveste — Vision
 
-**Version:** 6.2  
-**Date:** 2026-12-18  
-**Status:** Active (supersedes v5.0 from 2026-04-11; reconciled with [PHILOSOPHY.md](../PHILOSOPHY.md), [docs/alephspect-vision.md](alephspect-vision.md), and [docs/sylveste-roadmap.md](sylveste-roadmap.md))
+**Version:** 6.2<br>
+**Date:** 2026-12-18<br>
+**Status:** Active (supersedes v5.0 from 2026-04-11; reconciled with [PHILOSOPHY.md](../PHILOSOPHY.md) and the [Elench vision](alephspect-vision.md)). The [public roadmap](sylveste-roadmap.md) dates from September 2026 and does not yet track these goals.
 
 ---
 
 > [!NOTE]
-> **Names.** Since 18 December 2026, **Elench** is the name for the learning and model-choice part. It covers both Alephspect and Alephrank below. Packages keep the names they ship under: `interspect`, `interrank`, and `intercore` for Alephcore.
+> **Names.** Since 18 December 2026, **Elench** is the one name for the learning and model-choice part. Earlier drafts called its two halves Alephspect and Alephrank. Packages keep the names they ship under: `interspect`, `interrank`, and `intercore` for Alephcore.
 
 ## The Pitch
 
@@ -56,8 +56,8 @@ Sylveste rides commodity upstream runtimes (stock multi-agent orchestrators, nat
 ┌──────────────────▼──────────────────┐  ┌──────────────▼─────────────────┐
 │  Learning & Selection               │  │  Commodity Execution Runtimes  │
 │  Retrospectives & PR Proposals      │  │  Stock Orchestrators · Native  │
-│  (Alephspect) → Route Ranking &     │  │  CLIs · Isolated Linux Guests  │
-│  Pool Pacing (Alephrank, AgMoDB)    │  │  (target: zero custom forks)   │
+│  (Elench) → Route Ranking &         │  │  CLIs · Isolated Linux Guests  │
+│  Pool Pacing (Elench, AgMoDB)       │  │  (target: zero custom forks)   │
 └─────────────────────────────────────┘  └────────────────────────────────┘
 ```
 
@@ -69,8 +69,8 @@ Sylveste rides commodity upstream runtimes (stock multi-agent orchestrators, nat
 | **Executable policy** | **`Clavain`** + `fleet-policy.yaml` | **Demonstrated:** Versioned policy specification and offline admission/continuation tests. **Target:** Retire legacy prose rulings and load rules directly from config. |
 | **Cross-client delivery** | **`Alephcom`** (`Intercom`) | **Demonstrated:** Key-based reply recovery across coordinator rotations. **Target:** Authenticated bidirectional remote dispatch and recovery across clients. |
 | **Telemetry capture** | **`Alephstat`** (`Interstat`) | **Demonstrated:** Dispatch receipts and periodic pool quota sampling. **Target:** Complete per-request attribution, stage timestamps, and cache-hit metrics. |
-| **Learning & retrospectives** | **`Alephspect`** (`Interspect`) | **Demonstrated:** Read-only evidence hooks and routing override prototype. **Target:** Weekly friction digests, defect/disagreement census, PR-only rule cuts. |
-| **Selection & pacing** | **`Alephrank`** (`Interrank`) + `AgMoDB` + Pool Pacing | **Demonstrated:** Automatic pool burn governor, offline native spread validation, deterministic replay. **Target:** Prospective matched route comparisons and live native spread. |
+| **Learning & retrospectives** | **`Elench`** (`Interspect`) | **Demonstrated:** Read-only evidence hooks and routing override prototype; automatic collection frozen since 24 December 2026. **Target:** Weekly friction digests, defect/disagreement census, PR-only rule cuts. |
+| **Selection & pacing** | **`Elench`** (`Interrank`) + `AgMoDB` + Pool Pacing | **Demonstrated:** Automatic pool burn governor, offline native spread validation, deterministic replay. **Target:** Prospective matched route comparisons and live native spread. |
 | **Operator UX & reporting** | **`Aleph`** · **`Cujgel`** · **`Citadel`** · **`Alephpath`** (`Interpath`) | **Demonstrated:** Offline thin `Aleph` plugin cutover verification; Citadel decision cards live. **Target:** Live stock-host cutover, Cujgel-to-Citadel revision-bound submit, and human-validated cross-project view. |
 
 ### `Alephverse` Modular Components vs. Frozen `Interverse`
@@ -86,7 +86,7 @@ Earlier iterations accumulated dozens of narrow `inter-*` plugins (`Interverse`)
 3. **Execute Under Continuous Safeguards:** Run in an isolated environment with mid-run checkpoints, budget/kill switches, subagent custody propagation, and strict confinement against untrusted web/tool content. Emit structured receipts via `Alephstat` → `Alephcore`.
 4. **Verify & Admit:** Run independently ratified executable checks (tests, rollback proofs, live browser/device/journey checks) under the mechanically path-gated 2-tier gate in `fleet-policy.yaml`: mandatory cross-lab review and single-use admission for all executable/production code, CI/deploy, security/sandboxes, schemas, `AGENTS.md`/policy/prompt files, and live swaps; isolated automated verification alone only for mechanically `git diff`-verified pure docs (outside instruction/policy paths) or pure test/fixture additions with unchanged production hashes.
 5. **Inspect & Decide Anywhere:** Recover exact state, artifacts, unknowns, and decision scope in any authorized client. Reconcile lost responses, stale authority, or uncertain external effects before retrying; within supported adapters, guarantee one accountable writer and zero silent duplicate effects.
-6. **Learn & Shrink (`Alephspect` → `Alephrank`):** Feed structured outcomes and human interventions into [docs/alephspect-vision.md](alephspect-vision.md) so the harness sheds obsolete rules and validates better routes prospectively.
+6. **Learn & Shrink (`Elench`, planned):** Feed structured outcomes and human interventions into [Elench](alephspect-vision.md) so the harness sheds obsolete rules and validates better routes prospectively.
 
 ---
 
@@ -96,7 +96,7 @@ Earlier iterations accumulated dozens of narrow `inter-*` plugins (`Interverse`)
 - **A second decision inbox** (one revision-bound decision record across clients).
 - **Maintaining dormant plugins** (`Interverse` frozen legacy; promote on touch only).
 - **Silent live mutations, self-modifying safety gates, or bypassing provider safety refusals.**
-- **Claiming unproven capabilities** (autonomous dispatch, bidirectional second-client origination, full per-request attribution, and human timed validation remain explicit gates tracked on [docs/sylveste-roadmap.md](sylveste-roadmap.md)).
+- **Claiming unproven capabilities** (autonomous dispatch, bidirectional second-client origination, full per-request attribution, and human timed validation are not proven yet).
 
 ---
 

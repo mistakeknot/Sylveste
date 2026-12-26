@@ -1,6 +1,6 @@
 # Sylveste Philosophy
 
-**Version:** 2.2 · **Date:** 2026-12-18  
+**Version:** 2.2 · **Date:** 2026-12-18<br>
 The design bets, threat boundaries, and principles behind Sylveste. See [MISSION.md](MISSION.md) for why the project exists and [docs/sylveste-vision.md](docs/sylveste-vision.md) for the platform architecture.
 
 Three principles, applied recursively:

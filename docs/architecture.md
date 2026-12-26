@@ -32,7 +32,7 @@ This follows the target architecture in the [Sylveste vision](sylveste-vision.md
 | **Learning and model choice** | Elench | Compares models and review results | Learns from past runs, tests better routes, and proposes changes as pull requests |
 | **Tools that run the agents** | Claude Code, Codex, Antigravity and other supported hosts | Run tasks and return receipts | Choose the machine and subscription for each job |
 
-**Names.** Packages keep the names they ship under until a rename ships. Alephcore ships as `intercore`, and its command is `ic`. Elench covers `interrank` (Alephrank) and the successor to Interspect (Alephspect). The layer sections below use the shipped names.
+**Names.** Packages keep the names they ship under until a rename ships. Alephcore ships as `intercore`, and its command is `ic`. Elench covers `interrank` and the successor to Interspect. The layer sections below use the shipped names.
 
 **Interspect is frozen.** Since 24 December 2026 it no longer collects sessions, copies kernel events or proposes routing changes. Stored data, manual corrections and existing exclusions remain.
 
@@ -52,9 +52,9 @@ The four parts say what makes up Sylveste. The three layers below say how the co
                         │   Reads kernel state (L1)    │
                         │   Sends intents to OS (L2)   │
                         └──────────┬───────────────────┘
-                                   │ intents (start-run,
-                                   │ advance-run, override-gate,
-                                   │ submit-artifact)
+                                   │ intents (sprint.create,
+                                   │ sprint.advance, gate.enforce,
+                                   │ agent.dispatch)
                         ┌──────────▼───────────────────┐
                         │         L2: OS               │
                         │   Clavain (agent agency)     │
@@ -122,7 +122,7 @@ Current-state note: the generic event bus is not yet the full measurement-grade 
 |-----------|-----------|---------|
 | L2 → L1 | `ic` CLI calls | `ic run advance <id>`, `ic gate check <id>` |
 | L1 → L2 | Event bus + typed evidence queries (pull) | `ic events tail <run> --consumer=hook-name`, `ic events list-review`, `ic interspect query` |
-| L3 → L2 | Intent protocol | `start-run`, `advance-run`, `override-gate`, `submit-artifact` |
+| L3 → L2 | Intent protocol | `sprint.create`, `sprint.advance`, `gate.enforce`, `agent.dispatch` |
 | L3 → L1 | Read-only queries | `ic run status <id> --json`, `ic state get ...` |
 | L1 → Elench | Event consumption (planned) | Read-only. Interspect, its predecessor, stopped copying kernel events on 24 December 2026 |
 | Hosts → Intermesh | Local CLI + canonical files | Host adapters request top candidates; Intermesh returns paths and emits route receipts without entering the kernel write path |
@@ -137,16 +137,13 @@ See [CLAUDE.md](../CLAUDE.md) for the full module list.
 
 ## Sprint Lifecycle
 
-The OS (L2) configures a 10-phase sprint lifecycle across 5 macro-stages:
+The kernel's [default chain](https://github.com/mistakeknot/intercore/blob/main/pkg/phase/phase.go) has nine phases:
 
 ```
-Discover          Design              Build          Ship         Reflect
-─────────── ──────────────────── ────────────── ──────────── ────────────
-brainstorm → brainstorm-reviewed → planned      → executing → shipping → reflect → done
-             strategized           plan-reviewed                          │
-                                                                    gate: artifact
-                                                                    required
+brainstorm → brainstorm-reviewed → strategized → planned → executing → review → polish → reflect → done
 ```
+
+Clavain can stamp a different chain when it creates a run.
 
 The kernel (L1) walks the phase chain, evaluates gates, and records events. The OS defines which phases exist and what they mean. Custom chains are supported for non-sprint workflows.
 
