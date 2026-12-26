@@ -4,7 +4,7 @@ Each subproject has its own `CLAUDE.md` and `AGENTS.md`; read those before editi
 
 `agents/architecture.md` lists 18 module paths:
 
-| Path | Pillar | Notes |
+| Path | Project | Notes |
 |------|--------|-------|
 | `apps/Autarch/` | Autarch | TUI interfaces (Bigend, Gurgeh, Coldwine, Pollard) |
 | `apps/Intercom/` | Autarch | Multi-runtime AI assistant (Claude, Gemini, Codex) |

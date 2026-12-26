@@ -1,7 +1,7 @@
 # Sylveste wiki
 
 An [mdBook](https://rust-lang.github.io/mdBook/) describing the Sylveste platform.
-Every figure on these pages (pillar names, directory-layout paths, the plugin
+Every figure on these pages (part names, directory-layout paths, the plugin
 count and plugin list, dependency chains) is checked against the repository by
 `tests/test_wiki_facts.py`, which runs with the rest of the Python suite:
 

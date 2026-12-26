@@ -15,7 +15,7 @@ def page(rel):
 
 
 def layout_rows(text):
-    """(path, pillar, notes) for each module row of a markdown table."""
+    """(path, project, notes) for each module row of a markdown table."""
     return re.findall(r"^\| `([^`]+)` \| ([^|]*?) \| (.*) \|$", text, flags=re.M)
 
 
@@ -23,19 +23,25 @@ def layout_paths():
     return [r[0] for r in layout_rows(ARCH)]
 
 
-def test_pillar_names_match_glossary():
-    glossary = re.search(r"\*\*Pillar\*\* \| One of the (\d+) top-level components of Sylveste: ([^.]+)\.", ARCH)
+def test_part_names_and_layers_match_sources():
+    glossary = re.search(r"\*\*Part\*\* \| One of the (\d+) parts of Sylveste: ([^.]+)\.", ARCH)
     count, names = int(glossary.group(1)), [n.strip() for n in glossary.group(2).split(",")]
     assert len(names) == count
-    text = page("architecture/pillars.md")
-    assert f"Sylveste has {count} pillars" in text
-    # Layers: the glossary defines L1/L2/L3 by pillar; Skaffen is "L2" in its own entry.
+    text = page("architecture/parts.md")
+    assert f"Sylveste has {count} parts" in text
+    # docs/architecture.md owns the components of each part.
+    row = r"^\| \*{0,2}([^|*]+?)\*{0,2} \| ([^|]+?) \|"
+    doc = (ROOT / "docs" / "architecture.md").read_text().split("## The Three-Layer Model")[0]
+    want = [r for r in re.findall(row, doc, flags=re.M) if r[0] in names]
+    got = [r for r in re.findall(row, text, flags=re.M) if r[0] in names]
+    assert [r[0] for r in want] == names
+    assert got == want
+    # Layers: the glossary defines L1/L2/L3; Skaffen is "L2" in its own entry.
     layers = {"Intercore": "L1", "Clavain": "L2", "Skaffen": "L2", "Interverse": "L2", "Autarch": "L3", "Interspect": "cross-cutting"}
-    assert set(layers) == set(names)
     assert "L1 (Kernel/Intercore)" in ARCH and "L2 (OS/Clavain + Drivers/Interverse)" in ARCH and "L3 (Apps/Autarch)" in ARCH
     assert re.search(r"Skaffen\*\* \| .*L2", ARCH) and "Cross-cutting (not a layer)" in ARCH
-    for name in names:
-        assert re.search(rf"^\| {name} \| {re.escape(layers[name])} \|", text, flags=re.M), f"pillars.md has the wrong layer for {name}"
+    for name, layer in layers.items():
+        assert re.search(rf"^\| {name} \| {re.escape(layer)} \|", text, flags=re.M), f"parts.md has the wrong layer for {name}"
 
 
 def test_layout_table_matches_architecture_doc():
@@ -45,7 +51,7 @@ def test_layout_table_matches_architecture_doc():
     assert f"lists {len(paths)} module paths" in text
     want = [r for r in layout_rows(ARCH) if r[0] != "interverse/"]
     got = [r for r in layout_rows(text) if r[0] != "interverse/"]
-    assert got == want  # path, pillar and notes must all match
+    assert got == want  # path, project and notes must all match
     assert [r[0] for r in layout_rows(text)] == paths
     assert dict((r[0], r[1]) for r in layout_rows(text))["interverse/"] == "Interverse"
 

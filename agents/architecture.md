@@ -2,27 +2,29 @@
 
 ## Overview
 
-Sylveste is the physical monorepo for the open-source autonomous software development agency platform. It contains six pillars: **Intercore** (`/core`) the orchestration kernel, **Clavain** (`/os/Clavain`) the agent OS and reference agency, **Skaffen** (`/os/Skaffen`) the sovereign agent runtime, **Interverse** (`/interverse`) the companion plugin ecosystem, **Autarch** (`/apps`) the TUI surfaces, and **Interspect** (cross-cutting profiler, currently in Interverse). Plus `sdk/` for shared libraries (interbase). Each module keeps its own `.git` as a nested independent repo. The root `Sylveste/` also has a `.git` for the monorepo skeleton (scripts, docs, CLAUDE.md). Git operations apply to the nearest `.git`; verify with `git rev-parse --show-toplevel`.
+Sylveste is the physical monorepo for the open-source autonomous software development agency platform. Sylveste has four parts: where you work, control and records, learning and model choice, and the tools that run the agents. [docs/architecture.md](../docs/architecture.md) describes them and what is still planned. This page covers the code: **Intercore** (`/core`) the orchestration kernel, now called Alephcore; **Clavain** (`/os/Clavain`) the agent OS and reference agency; **Autarch** (`/apps`) which contains Citadel and older terminal dashboards; **Interverse** (`/interverse`) the earlier plugin toolset; **Skaffen** (`/os/Skaffen`) a small experimental agent for local models; and `sdk/` for shared libraries (interbase). Each module keeps its own `.git` as a nested independent repo. The root `Sylveste/` also has a `.git` for the monorepo skeleton (scripts, docs, CLAUDE.md). Git operations apply to the nearest `.git`; verify with `git rev-parse --show-toplevel`.
 
 ## Glossary
 
 | Term | Meaning |
 |------|---------|
-| **Pillar** | One of the 6 top-level components of Sylveste: Intercore, Clavain, Skaffen, Interverse, Autarch, Interspect. Organizational term — use "layer" (L1/L2/L3) for architectural dependency. |
+| **Part** | One of the 4 parts of Sylveste: Where you work, Control and records, Learning and model choice, Tools that run the agents. Replaces the earlier "six pillars". Use "layer" (L1/L2/L3) for architectural dependency. |
+| **Alephcore** | The new name for Intercore. The package, the `ic` command and the `core/intercore/` directory keep their shipped names until a rename ships. |
+| **Elench** | The learning and model-choice part. Covers `interrank` and the successor to Interspect. Compares models and review results today; the learning loop is planned. |
 | **Layer** | Architectural dependency level: L1 (Kernel/Intercore), L2 (OS/Clavain + Drivers/Interverse), L3 (Apps/Autarch). Interspect is cross-cutting. |
 | **Beads** | File-based issue tracker (`bd` CLI). Each project can have a `.beads/` database. All active tracking is at Sylveste root. |
 | **Plugin** | A Claude Code extension (skills, commands, hooks, agents, MCP servers) installed from the marketplace. |
 | **MCP** | Model Context Protocol — enables plugins to expose tools as server processes that Claude Code calls directly. |
-| **Driver** | A companion plugin (part of the Interverse pillar) that extends Clavain with one capability. Also called "companion plugin." |
+| **Driver** | A companion plugin (part of the Interverse toolset) that extends Clavain with one capability. Also called "companion plugin." |
 | **Marketplace** | The `interagency-marketplace` registry at `core/marketplace/` — JSON catalog of all published plugins. |
-| **Skaffen** | Sovereign agent runtime — standalone Go binary with OODARC agent loop, multi-provider support, and TUI (via masaq). L2, peers with Clavain. |
-| **Interspect** | Adaptive profiler pillar — reads kernel event surfaces, proposes OS configuration changes. Cross-cutting (not a layer). Current measurement caveats are documented in `interspect-event-validity-and-outcome-attribution.md` (internal doc, not in the public tree). Skill calibration (extends the existing agent-routing loop to `source_kind='skill'`) is in design — see `2026-06-16-interspect-skill-calibration.md` (internal doc, not in the public tree). |
+| **Skaffen** | Small experimental agent for local models — standalone Go binary with an OODARC agent loop and TUI (via masaq). L2, peers with Clavain. Not one of the four parts. |
+| **Interspect** | Frozen since 24 December 2026: it no longer collects sessions, copies kernel events or proposes routing changes. Stored data, manual corrections and existing exclusions remain. Cross-cutting (not a layer). Elench is its successor. Current measurement caveats are documented in `interspect-event-validity-and-outcome-attribution.md` (internal doc, not in the public tree). |
 
 ## Directory Layout
 
 Each subproject has its own CLAUDE.md and AGENTS.md — read those before editing. Use `ls apps/ core/ interverse/ os/ sdk/` to discover modules.
 
-| Path | Pillar | Notes |
+| Path | Project | Notes |
 |------|--------|-------|
 | `apps/Autarch/` | Autarch | TUI interfaces (Bigend, Gurgeh, Coldwine, Pollard) |
 | `apps/Intercom/` | Autarch | Multi-runtime AI assistant (Claude, Gemini, Codex) |

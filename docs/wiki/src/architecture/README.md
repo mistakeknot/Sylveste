@@ -1,4 +1,4 @@
 # Architecture
 
-Sylveste has six pillars arranged in three dependency layers. The next pages
-cover the pillars, where each lives in the tree, and the main dependency chains.
+Sylveste has four parts, and its code has three dependency layers. The next pages
+cover the parts and layers, the directory layout, and the main dependency chains.

@@ -3,7 +3,7 @@
 [Introduction](introduction.md)
 
 - [Architecture](architecture/README.md)
-  - [Pillars and layers](architecture/pillars.md)
+  - [Parts and layers](architecture/parts.md)
   - [Directory layout](architecture/layout.md)
   - [Dependency chains](architecture/dependency-chains.md)
 - [Plugins](plugins/README.md)
