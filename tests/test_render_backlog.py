@@ -5,28 +5,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# The generator lives in interpath; scripts/sync-roadmap-json.sh is a shim.
-# These tests point at the real implementation on purpose. They already
-# asserted every behaviour the plugin copy lacked — deferred rendering, a Z
-# suffix on generated_at, populated blocked_by, a backlog file existing at all
-# — but they only ever ran against the monorepo fork, so the copy that was
-# actually wrong was the one no test could see. Aiming them here is what makes
-# them a drift guard rather than a description of one branch of a fork.
-GENERATOR = ROOT / "interverse" / "interpath" / "scripts" / "sync-roadmap-json.sh"
-SCRIPT = ROOT / "interverse" / "interpath" / "scripts" / "render_backlog.py"
+# The generator is scripts/roadmap/; scripts/sync-roadmap-json.sh only fixes the
+# monorepo's name and root. These tests aim at the generator itself.
+GENERATOR = ROOT / "scripts" / "roadmap" / "sync-roadmap-json.sh"
+SCRIPT = ROOT / "scripts" / "roadmap" / "render_backlog.py"
 SHIM = ROOT / "scripts" / "sync-roadmap-json.sh"
-
-# interverse/interpath is a nested repo: it is absent from a clone of the public
-# skeleton alone, so tests that execute it skip with a reason instead of failing.
-needs_interpath = pytest.mark.skipif(
-    not (ROOT / "interverse" / "interpath" / "scripts").is_dir(),
-    reason="interverse/interpath is not checked out (nested repo absent from this clone)",
-)
 
 
 def run_renderer(tmp_path: Path, payload: dict) -> subprocess.CompletedProcess[str]:
@@ -91,7 +77,6 @@ def roadmap_payload() -> dict:
     }
 
 
-@needs_interpath
 def test_renders_live_p2_through_p4_grouped_by_priority_and_module(tmp_path: Path) -> None:
     result = run_renderer(tmp_path, roadmap_payload())
 
@@ -112,7 +97,6 @@ def test_renders_live_p2_through_p4_grouped_by_priority_and_module(tmp_path: Pat
     assert all(line == line.rstrip() for line in rendered.splitlines())
 
 
-@needs_interpath
 def test_rejects_duplicate_issue_ids_across_phases(tmp_path: Path) -> None:
     payload = roadmap_payload()
     payload["roadmap"]["later"].append(
@@ -132,7 +116,6 @@ def test_rejects_duplicate_issue_ids_across_phases(tmp_path: Path) -> None:
     assert not (tmp_path / "backlog.md").exists()
 
 
-@needs_interpath
 def test_roadmap_sync_regenerates_backlog_with_machine_output(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     scripts = repo / "scripts"
@@ -140,15 +123,15 @@ def test_roadmap_sync_regenerates_backlog_with_machine_output(tmp_path: Path) ->
     shutil.copy2(SHIM, scripts)
 
     # The fake repo mirrors the real layout: shim in scripts/, generator and
-    # renderer in interverse/interpath/scripts/. Exercising the shim end to end
+    # renderer in scripts/roadmap/. Exercising the shim end to end
     # is the point — it is the delegation, not either file alone, that broke
     # when the two copies drifted.
-    plugin_scripts = repo / "interverse" / "interpath" / "scripts"
-    plugin_scripts.mkdir(parents=True)
-    shutil.copy2(GENERATOR, plugin_scripts)
-    shutil.copy2(SCRIPT, plugin_scripts)
+    generator_dir = scripts / "roadmap"
+    generator_dir.mkdir(parents=True)
+    shutil.copy2(GENERATOR, generator_dir)
+    shutil.copy2(SCRIPT, generator_dir)
     for helper in ["roadmap_snapshot.py", "publish_roadmap.py"]:
-        shutil.copy2(GENERATOR.parent / helper, plugin_scripts)
+        shutil.copy2(GENERATOR.parent / helper, generator_dir)
 
     manifest = repo / "interverse" / "demo" / ".claude-plugin" / "plugin.json"
     manifest.parent.mkdir(parents=True)
