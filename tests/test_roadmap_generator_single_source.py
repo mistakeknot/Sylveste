@@ -1,4 +1,7 @@
-"""The roadmap generator has exactly one implementation, and it is interpath's.
+"""The roadmap generator has exactly one implementation: scripts/roadmap/.
+
+It moved here unchanged from the interpath plugin, which is to retire. While that
+plugin exists, its copy has to stay identical.
 
 Two copies of sync-roadmap-json.sh existed for four months and diverged in four
 ways at once: the plugin copy counted all 18 deferred beads as open work
@@ -25,15 +28,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SHIM = ROOT / "scripts" / "sync-roadmap-json.sh"
-GENERATOR = ROOT / "interverse" / "interpath" / "scripts" / "sync-roadmap-json.sh"
-RENDERER = ROOT / "interverse" / "interpath" / "scripts" / "render_backlog.py"
-
-# interverse/interpath is a nested repo: it is absent from a clone of the public
-# skeleton alone, so tests that execute it skip with a reason instead of failing.
-needs_interpath = pytest.mark.skipif(
-    not (ROOT / "interverse" / "interpath" / "scripts").is_dir(),
-    reason="interverse/interpath is not checked out (nested repo absent from this clone)",
-)
+GENERATOR = ROOT / "scripts" / "roadmap" / "sync-roadmap-json.sh"
+RENDERER = ROOT / "scripts" / "roadmap" / "render_backlog.py"
+OLD_HOME = ROOT / "interverse" / "interpath" / "scripts"
+PARTS = ["publish_roadmap.py", "render_backlog.py", "roadmap_snapshot.py", "sync-roadmap-json.sh"]
 
 # Two beads, chosen to exercise the divergences that actually happened:
 # one deferred (silently counted as open by the old plugin copy) and one with a
@@ -59,12 +57,12 @@ def _fake_repo(tmp_path: Path) -> tuple[Path, Path]:
     (repo / "scripts").mkdir(parents=True)
     shutil.copy2(SHIM, repo / "scripts")
 
-    plugin_scripts = repo / "interverse" / "interpath" / "scripts"
-    plugin_scripts.mkdir(parents=True)
-    shutil.copy2(GENERATOR, plugin_scripts)
-    shutil.copy2(RENDERER, plugin_scripts)
+    generator_dir = repo / "scripts" / "roadmap"
+    generator_dir.mkdir()
+    shutil.copy2(GENERATOR, generator_dir)
+    shutil.copy2(RENDERER, generator_dir)
     for helper in ["roadmap_snapshot.py", "publish_roadmap.py"]:
-        shutil.copy2(GENERATOR.parent / helper, plugin_scripts)
+        shutil.copy2(GENERATOR.parent / helper, generator_dir)
 
     manifest = repo / "interverse" / "demo" / ".claude-plugin" / "plugin.json"
     manifest.parent.mkdir(parents=True)
@@ -99,7 +97,6 @@ def _run(script: Path, repo: Path, bin_dir: Path, tag: str) -> dict:
     }
 
 
-@needs_interpath
 def test_the_shim_and_the_generator_produce_the_same_output(tmp_path: Path) -> None:
     """Run both paths and diff. Reading the two files is not evidence.
 
@@ -111,7 +108,7 @@ def test_the_shim_and_the_generator_produce_the_same_output(tmp_path: Path) -> N
 
     via_shim = _run(repo / "scripts" / "sync-roadmap-json.sh", repo, bin_dir, "shim")
     direct = _run(
-        repo / "interverse" / "interpath" / "scripts" / "sync-roadmap-json.sh",
+        repo / "scripts" / "roadmap" / "sync-roadmap-json.sh",
         repo, bin_dir, "direct",
     )
 
@@ -125,7 +122,6 @@ def test_the_shim_and_the_generator_produce_the_same_output(tmp_path: Path) -> N
     assert via_shim["backlog"] == direct["backlog"]
 
 
-@needs_interpath
 def test_generated_at_is_parseable_on_this_platform(tmp_path: Path) -> None:
     """%:z is GNU-only; BSD date passes ':z' through literally.
 
@@ -144,7 +140,6 @@ def test_generated_at_is_parseable_on_this_platform(tmp_path: Path) -> None:
     datetime.fromisoformat(stamp.replace("Z", "+00:00"))
 
 
-@needs_interpath
 def test_deferred_beads_are_not_counted_as_open_work(tmp_path: Path) -> None:
     """The 481 -> 499 inflation, as a unit."""
     repo, bin_dir = _fake_repo(tmp_path)
@@ -161,7 +156,6 @@ def test_deferred_beads_are_not_counted_as_open_work(tmp_path: Path) -> None:
     assert "_(deferred)_" in out["backlog"]
 
 
-@needs_interpath
 def test_dependency_edges_survive(tmp_path: Path) -> None:
     """blocked_by: [] dropped 127 edges on the real tracker."""
     repo, bin_dir = _fake_repo(tmp_path)
@@ -178,23 +172,21 @@ def test_dependency_edges_survive(tmp_path: Path) -> None:
 
 
 def test_the_monorepo_keeps_no_second_copy_of_the_generator() -> None:
-    """A re-fork must fail here rather than surface months later as drift.
-
-    Checked against tracked files: interpath is a nested checkout, so its own
-    files are not in this repo's index, and anything matching these names that
-    IS tracked here is by definition a second copy.
-    """
+    """A re-fork must fail here rather than surface months later as drift."""
     tracked = subprocess.run(
         ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
     ).stdout.splitlines()
 
-    renderers = [p for p in tracked if Path(p).name == "render_backlog.py"]
-    assert renderers == [], f"renderer duplicated in the monorepo: {renderers}"
+    found = sorted(p for p in tracked if Path(p).name in PARTS)
+    expected = sorted(["scripts/sync-roadmap-json.sh", *(f"scripts/roadmap/{n}" for n in PARTS)])
+    assert found == expected, f"expected one generator and its shim, found: {found}"
 
-    generators = [p for p in tracked if Path(p).name == "sync-roadmap-json.sh"]
-    assert generators == ["scripts/sync-roadmap-json.sh"], (
-        f"expected only the shim to be tracked here, found: {generators}"
-    )
+
+@pytest.mark.skipif(not OLD_HOME.is_dir(), reason="interverse/interpath is not checked out")
+@pytest.mark.parametrize("name", PARTS)
+def test_interpaths_copy_has_not_diverged(name: str) -> None:
+    """Goes away with the plugin. Until then, change the generator in both or neither."""
+    assert (OLD_HOME / name).read_bytes() == (GENERATOR.parent / name).read_bytes()
 
 
 def test_the_shim_delegates_instead_of_reimplementing() -> None:
@@ -205,17 +197,16 @@ def test_the_shim_delegates_instead_of_reimplementing() -> None:
     ]
     joined = "\n".join(code)
 
-    assert "interverse/interpath/scripts/sync-roadmap-json.sh" in joined
+    assert "scripts/roadmap/sync-roadmap-json.sh" in joined
     assert "exec bash" in joined
 
     # Generation markers. Their presence means logic came back into the shim.
     for marker in ("bd list", "collect_items_from_beads", "jq -s", "add_module"):
         assert marker not in joined, (
-            f"{marker!r} is generation logic and belongs in interpath, not the shim"
+            f"{marker!r} is generation logic and belongs in scripts/roadmap/, not the shim"
         )
 
 
-@needs_interpath
 def test_shim_rejects_other_portfolio_even_with_project_override(tmp_path: Path) -> None:
     repo, bin_dir = _fake_repo(tmp_path)
     (bin_dir / "bd").write_text(FAKE_BD.replace("Sylveste-", "shadow-work-"))

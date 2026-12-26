@@ -59,9 +59,7 @@ def test_roadmap_is_not_stale() -> None:
     age = datetime.datetime.now(datetime.timezone.utc) - stamp
     assert age.days < MAX_AGE_DAYS, (
         f"docs/roadmap.json is {age.days}d old (limit {MAX_AGE_DAYS}d), generated {raw}.\n"
-        f"Regenerate both artifacts from the repo root: {REGENERATE}\n"
-        f"This must run where interverse/interpath is checked out -- the shim "
-        f"delegates there and refuses from a bare worktree."
+        f"Regenerate both artifacts from the repo root: {REGENERATE}"
     )
 
 
