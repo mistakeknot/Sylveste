@@ -68,7 +68,7 @@ This sets up beads tracking, CLAUDE.md/AGENTS.md, docs structure, observability,
 - **Clavain:** the reference Claude Code rig for brainstorm → strategy → plan → execute → review → ship.
 - **Interverse:** companion plugins that add review, phase tracking, doc freshness, semantic search, TUI testing, and other scoped capabilities.
 - **Multi-model review:** Claude, Codex, and Oracle-style second opinions used where their different failure modes help.
-- **Evidence loops:** Beads, Interstat, Interspect, and phase gates make work observable enough to improve routing over time.
+- **Evidence loops:** Beads, Interstat and phase gates record what happened. Using that record to improve routing is [planned](docs/alephspect-vision.md).
 
 ## Guides
 
@@ -117,23 +117,27 @@ Run `/clavain:doctor` for a full health check.
 
 ## Architecture reference
 
-Sylveste is a monorepo with six current pillars. This table is a map for contributors, not the public pitch.
+Sylveste has four parts. This table is a map for contributors, not the public pitch. The [vision](docs/sylveste-vision.md) sets the direction, and [docs/architecture.md](docs/architecture.md) explains how the parts connect.
 
-| Pillar | Layer | Description |
-|--------|-------|-------------|
-| [Intercore](https://github.com/mistakeknot/intercore) | L1 (Core) | Orchestration kernel: runs, dispatches, gates, events |
-| [Clavain](https://github.com/mistakeknot/Clavain) | L2 (OS) | Self-improving Claude Code agent rig |
-| [Remontoire](https://github.com/mistakeknot/Remontoire) | L2 (Agency) | Bounded portfolio research and experiment agency |
-| [Skaffen](os/Skaffen/) | L2 (OS) | Sovereign Go agent runtime |
-| [Interverse](https://github.com/mistakeknot/interagency-marketplace) | L2-L3 | Companion plugin ecosystem |
-| [Autarch](https://github.com/mistakeknot/Autarch) | L3 (Apps) | TUI interfaces (Bigend, Gurgeh, Coldwine, Pollard) |
-| [Interspect](interverse/interspect/) | Cross-cutting | Agent performance profiler and routing optimizer |
+| Part | Component | What it does | Status |
+|------|-----------|--------------|--------|
+| Where you work | [Aleph](https://github.com/mistakeknot/aleph) | Agent workspace, forked from bb | Works today; moving to a thin plugin on stock bb |
+| Where you work | [Citadel](https://github.com/mistakeknot/Autarch) | Questions that need your decision; lives in the Autarch repository | Works today |
+| Where you work | [T3 Code](https://github.com/pingdotgg/t3code) | Agent workspace by another team | Works today |
+| Control and records | [Clavain](https://github.com/mistakeknot/Clavain) | Workflow, rules and review | Works today |
+| Control and records | [Beads](https://github.com/steveyegge/beads) | Tasks and who owns them; an outside project | Works today |
+| Control and records | [Alephcore](https://github.com/mistakeknot/intercore) | Runs, checks and receipts; ships as `intercore` | Works today |
+| Learning and model choice | Elench | Compares models ([`interrank`](https://github.com/mistakeknot/interrank)) and review results | Works today; does not change routing by itself |
+| Learning and model choice | Elench | [Learns from past runs](docs/alephspect-vision.md) and suggests better routes; succeeds [Interspect](https://github.com/mistakeknot/interspect), whose automatic collection is frozen | Planned |
+| Tools that run the agents | Claude Code, Codex, Antigravity and other supported hosts | Run the agents | Works today |
 
-Additional infrastructure: [Intermute](https://github.com/mistakeknot/intermute) (multi-agent coordination), [Intermesh](https://github.com/mistakeknot/intermesh) (retrieval-gated Agent Skills registry/router), [interbase](https://github.com/mistakeknot/interbase) (SDK), [interbench](https://github.com/mistakeknot/interbench), [interband](https://github.com/mistakeknot/interband).
+The [Interverse](https://github.com/mistakeknot/interagency-marketplace) plugins are the earlier toolset. They remain installable. The ones still needed are becoming separate components, and existing names keep working until callers move.
+
+Also in the Sylveste family: [Remontoire](https://github.com/mistakeknot/Remontoire) (portfolio research and experiments), [Intermute](https://github.com/mistakeknot/intermute) (multi-agent coordination), [Intermesh](https://github.com/mistakeknot/intermesh) (Agent Skills registry and router), [interbase](https://github.com/mistakeknot/interbase) (SDK), interbench and [interband](https://github.com/mistakeknot/interband).
 
 ### Naming convention
 
-All module names are **lowercase** except proper nouns such as **Clavain**, **Sylveste**, **Interverse**, **Autarch**, **Interspect**, **Intercore**, and **Skaffen**.
+All module names are **lowercase** except proper nouns such as **Aleph**, **Alephcore**, **Citadel**, **Clavain**, **Elench**, **Sylveste**, **Interverse**, **Autarch**, **Interspect**, and **Intercore**.
 
 ## License
 

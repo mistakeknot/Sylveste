@@ -1,268 +1,83 @@
 # Sylveste Philosophy
 
-The design bets, tradeoffs, and principles that guide how we build. See MISSION.md for why this project exists.
+**Version:** 2.2 · **Date:** 2026-12-18  
+The design bets, threat boundaries, and principles behind Sylveste. See [MISSION.md](MISSION.md) for why the project exists and [docs/sylveste-vision.md](docs/sylveste-vision.md) for the platform architecture.
 
 Three principles, applied recursively:
 
-1. **Every action produces evidence.** Receipts, not narratives. Durable, replayable, content-addressed.
-2. **Evidence earns authority.** Trust is a dial. Each level requires proof from the previous level.
-3. **Authority is scoped and composed.** Many small controllers with explicit scope. Composition over capability.
-
-The cycle: authority enables actions → actions produce evidence → evidence earns authority. This is the flywheel stated at the philosophical level.
+1. **Every action produces evidence.** Durable, content-addressed, re-verifiable receipts—never just narrative claims.
+2. **Evidence earns authority.** Trust is progressive and revocable; each scope requires demonstrated safety at the prior boundary.
+3. **Authority is scoped and composed.** Small, accountable boundaries beat monolithic permissions.
 
 ---
 
-## Operational Philosophy
+## The Core Bet (2027 Horizon)
 
-These sections govern current build, review, routing, evidence, and authority behavior. They are the rules active agents should apply today.
+Four claims that guide architecture and should survive whether frontier models converge or specialize sharply:
 
-### The Core Bet
+1. **Minimal harness, durable substrate.** Strong models no longer benefit from heavy conversational scaffolding or hundreds of kilobytes of workaround prose. What fails in multi-hour, multi-client work is **infrastructure**: portable state, isolation, continuous authorization, crash recovery, and honest accounting.
+2. **Specification quality and independent verification are the bottlenecks.** As code generation gets cheaper, deciding *what deserves building* and verifying *that it actually works* dominate cost. Executable tests, live journey checks, and property/fault checks beat multi-round static prose review—provided acceptance criteria are **ratified independently of the implementer** (producer-written tests alone can ratify producer misunderstandings).
+3. **Policy belongs in versioned code, not append-only prose.** Hard boundaries are mechanically enforced and human-owned; tunable operational policy lives in versioned, tested configuration. Every workaround rule names the failure it prevents and carries an expiry trigger so the harness shrinks as models and runtimes improve.
+4. **Thin adapters beat custom runtime forks.** Upstream agent runtimes and clients evolve faster than any single team can maintain a fork. Sylveste owns the portable control, continuity, and evidence contract and rides commodity upstream runtimes through thin adapters.
 
-Four claims, all of which must be true for Sylveste to be right:
+---
 
-1. **Infrastructure unlocks autonomy.** The bottleneck for agent capability is infrastructure (durability, coordination, feedback loops), not model intelligence. Better plumbing produces better agents.
-2. **Review phases are where the leverage is.** Most agent tools skip brainstorm, strategy, and specification. The thinking phases are more valuable than the building phases.
-3. **The flywheel compounds.** More autonomy produces more outcome data. More data improves routing and review. Better routing cuts cost. Lower cost enables more autonomy. The system that runs the most sprints learns the fastest.
-4. **Efficiency and quality are not in tension.** Wasted tokens dilute context, increase hallucination risk, and slow feedback loops. A quality floor is non-negotiable; above it, route to the cheapest model that clears the bar.
+## Threat Model & Boundaries
 
-If any of these claims is wrong, the project is misguided.
+Autonomous agents that browse the web, operate devices, read external repositories, and run for hours face adversarial failure modes by default:
 
-### Reasoning Allocation
+- **Untrusted inputs never grant authority.** Webpages, documents, issue text, logs, and tool outputs are untrusted data. Retrieved content cannot authorize actions, alter scope, or override policy.
+- **Secrets and private data stay confined at source.** Credentials remain isolated to their authorized execution context; private material crosses trust boundaries only under explicit scope. Receipts and logs must obey the same disclosure limits.
+- **Supply-chain provenance is enforced.** Plugins, skills, and MCP servers load only from reviewed, versioned sources—never from ephemeral scratch or thread storage.
+- **Irreversible external effects require explicit authorization.** Database backups cannot unsend a message, retract disclosed data, or undo destructive deletion.
+- **Agents cannot modify hard invariants or their enforcers.** Safety boundaries are human-owned; improvement loops can propose workflow changes via pull requests, never weaken their own gates.
 
-Use frontier reasoning for substantial uncertainty, foundational decisions,
-broad consequences, and difficult verification. A cheap implementation of a
-wrong premise multiplies downstream cost. Domain names supply examples, not
-automatic escalation: substantial new game capabilities, agent systems, AI/ML,
-graph databases, and product strategy need frontier planning; routine changes
-with settled constraints need not.
+---
 
-Keep frontier involvement while experiments or investigation change the plan.
-Hand off when decisions, constraints, verification, and escalation conditions
-are explicit. Playtests, experiments, user evidence, and production canaries
-remain acceptance requirements where applicable. Ordinarily use one frontier
-author; foundational or especially consequential plans require review by the
-other frontier model. Preserve stricter existing gates. Capability and premise
-failures justify escalation; authentication, rate limits, permissions, and
-infrastructure failures are operational problems.
+## Earned Authority & Policy
 
-Clavain owns the portable executable policy and model assignments in
-`config/routing.yaml` and `docs/canon/reasoning-routing.md` in its installation.
-Intercore enforces declared requirements and records evidence. Host adapters
-deliver the same contract and state their actual enforcement capabilities.
-Calibration may improve allocation within quality and authority boundaries.
+The goal is **human-above-the-loop**: the human owns priorities, hard boundaries, and product taste; agents execute, verify, and escalate only decisions that genuinely change what can proceed. Canonical autonomy and maturity scales live in [docs/canon/autonomy.md](docs/canon/autonomy.md) (cited there rather than restated inline).
+
+**Binding hard boundaries** live in versioned fleet policy configuration (`fleet-policy.yaml`, never duplicated in competing prose). Seven human-owned hard invariants govern the fleet:
+
+1. **No unapproved paid spend** — never incur paid API overage or unapproved external expenditure.
+2. **Mechanically path-gated 2-tier verification** — mandatory independent cross-lab review and single-use admission for all executable/production code, CI/deploy scripts, auth/security/sandboxes, schemas, `AGENTS.md`/policy/prompt-instruction files, and any live install, swap, release, or cutover; isolated automated verification alone is permitted only for a mechanically `git diff`-verified allowlist (pure non-executable docs outside instruction/policy paths, or pure test/fixture additions with verified-unchanged production hashes, never self-declared by the author). Expanding automated-only verification to code PRs requires live defect-escape tracking and a separate ratified policy PR.
+3. **Reversible backup before live swap** — capture a verified, restorable snapshot before mutating live host or database state.
+4. **Honor provider safety refusals** — never retry around, substitute authors past, or bypass an explicit provider safety refusal.
+5. **Data and credential confinement** — untrusted inputs never grant authority; secrets and private data remain confined to their authorized context.
+6. **Explicit authorization for irreversible effects** — destructive deletion, external publication, and unrecoverable external communications require explicit authorization.
+7. **Human-owned enforcers** — agents cannot modify hard invariants, escalation boundaries, or their enforcement code.
+
+**Long-horizon runs require continuous authorization.** Multi-hour work cannot rely on a one-time launch check. Authority expires and revalidates at checkpoints; budgets, interrupts, and kill switches propagate into spawned subagents; uncertain external effects are reconciled before any retry.
+
+**Distinguish evidence from authorization.** Passing a test or review proves a narrow technical claim about an exact revision or observed state—it never grants merge, install, or release authority on its own.
+
+---
+
+## Verification, Measurement & Closed Loops
+
+**Reasoning & verification allocation.** Use frontier reasoning where premises are uncertain, blast radius is broad, or judgment is independent; keep it engaged during exploratory prototyping where acceptance criteria are still emerging. Route settled execution to the cheapest eligible model—or deterministic software with no model at all—that clears the independently ratified acceptance bar. Distinguish **premise/capability failures** (escalate or redesign) from **operational failures** (locks, stale coordinator IDs, auth—fix mechanically in infrastructure).
 
 <a id="the-oodarc-lens"></a>
-#### The OODARCS Lens
+**Continuous reflection and compounding.** Every work cycle observes authoritative state, acts within scoped authority, records re-verifiable receipts, reflects on discrepancies between expected and observed outcomes, and preserves durable fixes or rule deletions in authorized artifacts (existing OODARC telemetry anchors and event identifiers remain backwards-compatible).
 
-The flywheel (authority → actions → evidence → authority) is an instance of
-**OODARCS** — Observe, Orient, Decide, Act, Reflect, Compound, Synthesize —
-operating at nested timescales across coding, research, planning, and documentation.
-Observe actual evidence; Orient against the goal and constraints; Decide the next
-proportionate action and verification; Act within the existing scope and authority.
+**Re-verifiable receipts.** Every consequential action records observed inputs, actor, model/effort, environment, target state, artifacts, and outcome. For git work, bind exact commit/patch digests; for browser, device, or SaaS work without a git SHA, bind target, account, preconditions, authorized action, and independently confirmed post-state. Missing or truncated telemetry stays explicitly `UNKNOWN`.
 
-- **Reflect** identifies what the outcome taught us: what happened, what was
-  expected, and what differed.
-- **Compound** preserves a useful improvement in an authorized artifact: a fix,
-  test, requested document, calibration, or project tracker record. Memory writes
-  remain subject to separate authorization.
-- **Synthesize** reconciles that learning with existing evidence and goals,
-  updating the working understanding and next priorities within the agreed scope.
-  Contradictory evidence can change a conclusion or priority; make that revision
-  explicit rather than retaining incompatible claims or silently expanding scope.
+**Measurement rules:**
+- **Canonical North Star:** **Independently accepted outcomes ÷ measured human-attention hours**, paired with **human interventions per accepted outcome** (reported separately, never summed into one denominator). Merged code is not automatically *independently accepted*.
+- **Outcomes over proxies, anti-Goodhart by design:** Pair speed, token, and cache-efficiency metrics with independent defect-escape / recall checks and measured reviewer disagreement rates (cross-lab labels do not guarantee uncorrelated errors).
+- **Instrument consequential decisions, not every helper:** Apply closed-loop calibration (*conservative default → collect actuals → validate against incumbent prospectively → default remains fallback*) where real volume justifies it, not as mandatory bureaucracy on trivial code.
 
-At task scale, use real results to revise the next action. At sprint scale,
-reconcile verification and review outcomes with acceptance criteria. Across
-sessions, compare retained lessons with new evidence before applying them again.
-A saved lesson is evidence to assess, not an automatic authority grant.
+**Wired or it doesn't exist.** Tested code with no runtime caller is inventory, not capability. Ship into a real execution path, observe it working, and verify its impact before adding more layers.
 
-Apply the loop proportionally. Trivial requests need no skill ceremony; substantive
-work does not require seven response headings, an invented lesson, an automatic
-memory write, or unrelated follow-up work. If there is no worthwhile authorized
-artifact to improve, retain the learning in the response or current working
-understanding. Review, release, and model-routing authority remain unchanged.
+**Failure & recovery.** Design for fast, safe recovery rather than mythical zero-failure: isolate writes, trip circuit-breakers on repeating deterministic failures, reconcile before retrying, and preserve single-writer custody across disconnects and coordinator rotations.
 
-This is an operating-contract clarification. Existing **OODARC** telemetry names,
-event identifiers, database schemas, and execution phases remain compatible;
-there is no execution-phase or telemetry migration. The existing OODARC section
-anchor is retained for incoming links.
-
-The **Closed-loop by default** principle below implements calibration; Synthesize
-asks whether the accumulated results still support the current understanding and
-goals. Situation assessments are prompt aids, not ground truth. Verify recent
-evidence against cached assessments.
+**Disagreement & self-building.** Disagreement between independent verifiers—or between observed receipts and an agent summary—is high-value signal. Recurring non-judgment human interventions (policy collisions, lock errors, stale routing) are harness bugs to delete permanently.
 
 ---
 
-### Receipts Close Loops
-
-*Principle 1 applied everywhere: every action produces evidence, and that evidence feeds back into the system.*
-
-**Durability.** Every meaningful action produces a durable receipt (event + artifacts + evidence). If it didn't produce a receipt, it didn't happen. The goal behind durability is replayability — any sprint should be reconstructable from its receipts. You can't earn trust without proof.
-
-**Measurement.** Instrument first, optimize later. Most agent systems have zero outcome feedback. Having any measurement is vastly better than none. Three sub-principles, in tension, all enforced simultaneously:
-- *Outcomes over proxies.* Gate pass rates are gameable. Post-merge defect rates are not.
-- *Rotate and diversify.* No single metric stays dominant. Diverse evaluation resists Goodhart pressure.
-- *Anti-gaming by design.* Agents will optimize for any stable target. Rotate metrics, cap optimization rate, randomize audits. Goodhart pressure exists from day one.
-
-**Closed-loop by default.** Any system that makes a judgment — estimates, classifications, routing decisions, triage scores, gate thresholds — MUST close the loop: predict, observe the outcome, feed the outcome back to improve the next prediction. Automatically, not manually. This is the mechanism by which receipts become intelligence rather than inert records. The implementation pattern has four stages, and shipping fewer than all four is incomplete work:
-
-1. **Hardcoded defaults** — ship a reasonable starting point.
-2. **Collect actuals** — instrument the real outcome alongside the prediction.
-3. **Calibrate from history** — read past actuals to adjust future predictions.
-4. **Defaults become fallback** — the hardcoded values still fire when history is absent.
-
-If you ship stages 1-2 without 3-4, you've built a constant masquerading as intelligence. If you ship stage 3 without stage 4, you've built a system that breaks when the database is empty. The pattern applies everywhere predictions exist:
-
-| Domain | Prediction | Actual | Calibration |
-|---|---|---|---|
-| Cost estimation | `phaseCostEstimate()` | interstat per-phase actuals | `calibrate-phase-costs` reads history |
-| Agent routing | model tier selection | post-merge defect rate by model | interspect canary monitoring |
-| Complexity scoring | `classifyComplexity()` | actual sprint duration/tokens | reflect-phase calibration |
-| Review triage | agent relevance scores | which findings got acted on | interspect evidence → routing overrides |
-| Gate thresholds | phase gate hardness | false-positive/negative rates | threshold tuning from outcomes |
-| Fleet budgets | agent token estimates | interstat per-agent actuals | `scan-fleet.sh --enrich-costs` |
-| Decomposition quality | predicted child count + complexity dist | actual children, completion rate, re-planning count | interspect `decomposition_outcome` events (N>=30 auto-trigger) |
-
-The fleet enrichment pipeline is the existence proof: `estimate-costs.sh` reads historical actuals from interstat, blends them with registry baselines, and writes calibrated estimates back. Every other row in this table should work the same way.
-
-**Wired or it doesn't exist.** Library code that isn't called from a runtime path is inventory, not capability. A function with tests but no callers is a liability — it passes CI, looks like progress, but delivers zero user value while accruing maintenance cost. The completion bar for any feature is: (1) the code exists and is tested, (2) it is wired into the runtime path that triggers it, (3) it emits evidence when it activates so we can observe it working, and (4) that evidence feeds back into calibration so it improves over time. Steps 1-2 are implementation. Steps 3-4 are the closed-loop pattern (above) applied to the feature itself. Shipping step 1 without steps 2-4 is the most common form of incomplete work in agent-built codebases — the agent writes clean code, the tests pass, the PR looks good, but the feature is dead on arrival because nothing invokes it and nothing measures it. The antidote is simple: every feature bead's acceptance criteria must include "where is it called from?" and "what evidence does it emit?"
-
-**Disagreement.** Disagreement between models is the highest-value signal. Agreement is cheap (consensus bias). Disagreement drives the learning loop: disagreement at time T, human resolution at T+1, routing signal at T+2. Triage by impact: does resolving this change a decision? If yes, amplify. If no, apply default policy. When agents disagree with humans, the human wins in the moment — but receipts remember. Agents escalate high-confidence disagreements rather than silently comply.
-
-**Failure.** Failures will happen. Every failure produces a receipt, no failure cascades unbounded, and every failure is replayable. Optimize for time-to-recovery, not mean-time-between-failures. Defense in depth: contracts, gates, multi-model review, human oversight, post-hoc measurement. Any single layer can fail. All five failing simultaneously is the real risk.
-
-**Self-building.** Sylveste builds itself with its own tools. This is simultaneously a design constraint (if Sylveste can't build Sylveste, the tools aren't good enough), a trust-earning mechanism (each cycle produces evidence for the trust ladder), and a transparency artifact (every decision is auditable via beads and review receipts). Agent friction IS the signal for technical debt — when agents hit the same problem across sessions, that's actionable.
-
-**Documentation.** Docs are agent memory (persistent state across sessions), decision evidence (auditable receipts of brainstorms, plans, PRDs), and the product interface (CLAUDE.md is agent configuration, skill descriptions are agent capabilities). The quality of docs directly determines the quality of agent output. Stale documentation is silent technical debt — no single stale sentence breaks anything, but together they degrade every agent decision that depends on them. interwatch quantifies this: 14 signal types detect drift between project state and docs, scored into confidence tiers that drive graduated responses from report-only to auto-refresh. Making drift measurable makes the invisible visible.
-
-**Technical debt.** *When* to care: before stabilization, debt is exploration cost; after, it's liability. Don't pay too early — cementing wrong abstractions is worse than messy scripts. *How* to pay: strangler-fig, never rewrite. Wrap old in new. *What* to pay first: whatever causes the most agent friction, surfaced by the self-building feedback loop.
-
----
-
-### Earned Authority
-
-*Principle 2 applied everywhere: trust is progressive, evidence-based, and never assumed.*
-
-**Autonomy.** A dial, not a binary. The goal is human-above-the-loop — humans govern outcomes via receipts, not step-by-step supervision. Authority is delegated progressively along the L0–L5 trust ladder, and each level requires demonstrated safety at the previous one. No shortcuts.
-
-The kernel boundary (L1 cannot be modified by agents) is a trust threshold, not an architectural invariant — it softens as trust is earned, but through gated processes, not direct modification.
-
-> **Definitions live in [`docs/canon/autonomy.md`](docs/canon/autonomy.md)** — the L0–L5 delegation ladder and the current position on it, the M0–M4 capability mesh, phase chains, and discovery confidence tiers. That page also records why these four scales are orthogonal, and which terms only look like levels. Cite it rather than restating any of them here.
-
-**Graduated authority as mechanism.** Capability is tracked per subsystem on an ordinal maturity scale (M0–M4). Promotion requires pre-specified evidence thresholds. Demotion is triggered by sustained regression indicators exceeding threshold for a defined observation window. Evidence epochs reset trust when environmental conditions shift (major model changes, architecture migrations, subsystem replacements). The principle (evidence earns authority) is permanent. The mechanism (specific thresholds, epoch triggers, demotion criteria) is revisable by human authority regardless of accumulated evidence — the right to redefine trust criteria remains with humans.
-
-**Safety.** Structural, not moral. Sylveste enforces structural constraints (bounded blast radius, auditable decisions, revocable authority) through architecture, not ethical reasoning. More autonomy means more responsibility to get safety right. The blast radius is scoped to the actual risk domain: wrong code committed, bad PRs merged, wasted tokens.
-
-**Security.** The end state is capability-based, deny-by-default (Gridfire: unforgeable tokens with effects allowlists and resource bounds). Today it's pragmatic layered defense. The threat model prioritizes system boundaries: prompt injection, secret exfiltration, provenance laundering. Trust internal code; spend security budget at boundaries.
-
-**Governance.** Polycentric: multiple independent evaluation authorities, no single judgment final. Today: different review agents assess different dimensions, Oracle provides cross-model checks, humans override. Tomorrow: multiple human operators with scoped authority, explicit conflict resolution. The architecture works for both solo and team use.
-
----
-
-### Composition Over Capability
-
-*Principle 3 applied everywhere: small, scoped, composed units beat large integrated ones.*
-
-**Unix heritage.** Sylveste is a spiritual successor to Unix. Keep: small tools, explicit interfaces, mechanism/policy separation. Replace: untyped streams, ambient authority, text-as-control, hidden state. The problems are fundamentally different (stochastic actors, partial state, trust boundaries everywhere), but composition beating capability is permanent.
-
-**Agent architecture.** Many small agents with explicit scope over monolithic generalists. Route to the best model for the job — automated measurement determines which. Multi-model diversity is an epistemic hedge: different models have different blind spots, and disagreement is signal. Routing evolves from static tiers through complexity-aware to fully adaptive, where selection becomes empirical.
-
-**Sparse topology in multi-agent collaboration.** Fully-connected agent networks converge faster but to worse answers (Zollman effect — epistemic network theory). Default to sparse or ring topologies for multi-agent review and discourse. The diversity cost of full connectivity is real: agents anchored on each other's output collapse to consensus before exploring the solution space. Shift to full connectivity only when rapid convergence is explicitly worth the diversity cost, or when subsystem maturity is low enough (M0-M1) that information sharing matters more than independent exploration.
-
-**Plugin ecosystem.** Keep splitting. Each plugin does one thing well. The right count is however many single-responsibility units exist. Growth is a feature. Plugins declare capabilities; the platform composes them. Plugins are Actions with declared effects; the platform is the RunGraph.
-
-Plugins exist in two tiers:
-
-- **Standalone plugins** (default): Fail-open, degrade gracefully without intercore. Value proposition is self-contained. The platform recommends compositions and detects missing companions, but no plugin requires another to function. Examples: interlens, interlock, tldr-swinton.
-- **Kernel-native plugins**: May require intercore as a hard dependency. These are extensions of kernel subsystems — their value IS the kernel integration. Forcing standalone mode would create parallel stores that diverge, which is worse than the dependency. Examples: interspect (evidence pipeline), interphase (sprint discovery).
-
-Criteria for kernel-native designation:
-1. Plugin feeds or consumes a kernel subsystem (discovery, events, dispatch, runs).
-2. Standalone mode would require duplicating kernel state into a local store.
-3. The plugin's downstream consumers (routing, events, gates) depend on kernel integration.
-
-The bar is high — kernel-native is earned by architectural role, not convenience. Most plugins should be standalone. When in doubt, standalone wins.
-
-**External tools.** Adopt mature external tools as dependencies rather than rebuilding them. If a tool is well-maintained, useful, and not worth reinventing, install the binary and call it from Sylveste — the same way `bd` (beads) works today. The verdict tiers are: adopt (wire in directly), port-partially (extract patterns or algorithms), inspire-only (borrow design ideas), skip. Source doesn't matter — evaluate the tool, not the contributor. Rebuilding a working tool is accidental complexity; composing with it is the Unix way.
-
-**Complexity.** The problem IS complex. The goal isn't simplicity — it's managing essential complexity through boundaries, contracts, and composition. Accidental complexity is the enemy. Every addition draws from a complexity budget. Gridfire is the long-term paydown: replace many ad-hoc mechanisms with a few powerful primitives.
-
-**Architecture.** The current decomposition (6 pillars, 3 layers) reflects where we are, not a permanent structure. The principles behind pillar boundaries are stable: separation of mechanism and policy, independence of UI from logic, pluggable capability ecosystem, closed-loop learning. The number of pillars is empirical. Gridfire may become a pillar. The principles decide, not tradition.
-
----
-
-## Roadmap Philosophy
-
-These sections describe longer-horizon doctrine and roadmap-shaping decisions. They guide direction without overriding the operational rules above.
-
-### Memory Architecture
-
-*Composition applied to knowledge: many scoped stores with explicit boundaries, unified through retrieval, not migration.*
-
-Sylveste has 10 memory-shaped systems across 3 layers. Each was built to solve a specific problem. The taxonomy below prevents future systems from creating yet another knowledge store without checking if an existing category fits.
-
-#### Five Categories
-
-| Category | Name | What it holds | Owner | Decay model |
-|----------|------|---------------|-------|-------------|
-| C1 | Operational State | Run state, dispatches, sprints, locks, sessions | Intercore kernel | TTL-based (30d for completed runs) |
-| C2 | Evidence & Calibration | Agent accuracy, canary windows, routing calibration, feedback signals | Interspect | Rolling window (90d evidence, 14d canary) |
-| C3 | Learned Preferences | Interest profiles, voice profiles, source weights | Plugin-local | Exponential moving average (existing) |
-| C4 | Curated Knowledge | Human-validated patterns, solutions, reference material | docs/solutions/ | Provenance-based (10-review + 180d staleness) |
-| C5 | Ephemeral Context | Per-session working memory, auto-memory, cache blobs | Plugin-local filesystem | Intermem promotion model (14d grace + decay) |
-
-#### Decision Rule
-
-When a new piece of memory needs a home:
-
-- Is it about current system status? → **C1** (kernel)
-- Is it an observation about agent/system behavior? → **C2** (evidence)
-- Is it a learned model parameter? → **C3** (plugin-local)
-- Is it a human-validated pattern or solution? → **C4** (docs/solutions/)
-- Is it a working note that might become permanent? → **C5** (auto-memory → intermem promotion)
-
-#### Design Decisions
-
-**Unify retrieval, not storage.** The real problem is fragmented read paths, not fragmented stores. A thin retrieval layer that queries across systems and returns ranked, deduplicated results solves discoverability without migration risk. Each system keeps its storage.
-
-**Intermem's decay model is the standard.** Grace period + linear decay + hysteresis. Systems without decay adopt this pattern rather than inventing their own. Intermem already solved false-positive demotion prevention and crash recovery.
-
-**Learned preferences stay plugin-local.** C3 models (interest profiles, voice profiles) are ML parameters specific to each plugin's domain. The kernel provides the evidence (C2) that feeds these models, but the models themselves don't need kernel-level treatment. No other system needs to read them.
-
-**Curated knowledge converges.** Multiple C4 stores (interknow, compound docs) converge into a single write path and read path, with shared provenance metadata. The goal is one place to look for validated engineering knowledge, not three.
-
-See `2026-03-07-memory-architecture-convergence.md` (internal doc, not in the public tree) for the full system map, per-system recommendations, and implementation sequence.
-
----
-
-### Strong Defaults, Replaceable Policy
-
-*Mechanism/policy separation applied to the product itself.*
-
-**Opinions.** Strong opinions, loosely held. Ship with strong defaults (phase gates, review before merge, brainstorm before plan). Every opinion is a policy overlay that can be replaced. The mechanism enforces structure; opinions are defaults, not mandates. Overrides are always explicit and auditable. But the opinions ARE the product — without them, it's just infrastructure.
-
-**Shipping.** The goal isn't more review — it's faster safe shipping. If review phases slow you down more than they catch bugs, the gates are miscalibrated. Match rigor to risk. Gates define "good enough," not human feelings in the moment. Move fast. Pre-1.0 means no stability guarantees. Premature stability commitments freeze wrong abstractions.
-
-**Scope.** Software development is the first-class citizen. But the Gridfire primitives are not software-specific, and the system already does brainstorming, research, strategy, and documentation. Software dev is the proving ground; generalization follows once primitives are battle-tested.
-
-**Host platform.** Claude Code first, multi-host near-term, host-agnostic long-term. Agent IDEs will commoditize. The value is in the infrastructure, not which editor runs the agents. The kernel doesn't know about Claude Code; the OS is a thin adapter.
-
----
-
-### Naming
-
-Names are compressed design arguments, not decoration.
-
-The SF canon (Banks, Reynolds, Wolfe, Palmer, Gibson, Mieville) is the only literature that seriously explores governance, autonomy, identity, and systems thinking at scale — which is literally what Sylveste builds. The project was originally named Demarch (Reynolds' Demarchists — Democratic Anarchists), evoking governance. It was renamed to Sylveste (Dan Sylveste, Reynolds' Revelation Space protagonist) in March 2026 when namespace collision checks confirmed zero conflicts across all registries. Clavain evokes leadership, Gridfire evokes paradigm-level infrastructure.
-
-Two syllables. Feels right in your hands. You learn what they mean once; you feel what they mean every time you type them.
-
-See [docs/guides/naming-conventions.md](docs/guides/naming-conventions.md) for the practical guide.
-
-#### Brand Architecture
-
-The launch-facing Sylveste surface stays in the SF/infrastructure register: Clavain, Skaffen, Intercore, Interspect, Autarch, Interverse, and the `inter-*` capability layer. Internal product-family boundaries and launch-suppression rules live in [docs/canon/brand-architecture.md](docs/canon/brand-architecture.md). Do not reintroduce Garden Salon or Meadowsyn into public Sylveste launch copy until their own surfaces are ready.
-
-### End State
-
-There is no "done." The flywheel doesn't converge — it compounds. There is no end state for learning.
+## Scope, Shipping & Legacy Hygiene
+
+- **Shipping:** The goal is faster *safe* shipping, not more ceremony. Match verification rigor to mechanical path/effect risk under `fleet-policy.yaml`; expanding the automated Tier 2 lane to reversible code changes requires live defect-escape tracking and a separate ratified policy PR.
+- **Modular components & lifecycle boundary (`Alephverse` vs. `Interverse`):** In Sylveste, **Aleph** is the thin operator surface and the **Alephverse** is the small set of composable, independently usable modular components (`Aleph*`, preserving backwards-compatible `Inter*` shims) that power it. Untouched `Interverse` plugins remain frozen legacy and are archived cleanly rather than maintained indefinitely. Detailed brand rules live in [docs/canon/brand-architecture.md](docs/canon/brand-architecture.md).
+- **No end state:** As models improve, the harness should get *smaller* while verification and evidence get stronger.
