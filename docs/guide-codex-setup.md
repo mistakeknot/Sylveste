@@ -8,7 +8,7 @@
 
 ## Quick Install
 
-If you already ran the main Sylveste installer (`install.sh`), Codex skills were installed automatically. Verify with:
+If you already ran the main Sylveste installer (`install.sh`), Codex skills were installed automatically. That installer keeps its copy of Clavain in `~/.local/share/sylveste-installer/codex/clavain`: use that folder wherever this guide says `~/.codex/clavain`, and update by running `install.sh` again. Verify with:
 
 ```bash
 find ~/.agents/skills -mindepth 1 -maxdepth 1 -type l -printf '%f\n' | sort
@@ -126,9 +126,7 @@ If you previously used **superpowers**, **compound-engineering**, or the old `~/
    rm -rf ~/.codex/superpowers
    ```
 
-4. For Claude Code users: the root `install.sh` also removes the `superpowers-marketplace` and `every-marketplace` from Claude Code's known marketplaces.
-
-5. Verify `~/.agents/skills/*` links exist and restart Codex.
+4. Verify `~/.agents/skills/*` links exist and restart Codex.
 
 The new path (`~/.agents/skills/`) is Codex's native discovery mechanism. The old path (`~/.codex/skills/`) still works if you set `CLAVAIN_LEGACY_SKILLS_LINK=1`, but is deprecated.
 

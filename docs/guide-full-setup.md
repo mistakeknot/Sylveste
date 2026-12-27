@@ -4,7 +4,7 @@
 
 **Prerequisites:**
 - [Claude Code](https://claude.ai/download) installed
-- Go 1.24+ (`go version`) — intercore works with 1.22+, but intermute and autarch require 1.24
+- Go 1.24+ (`go version`) — the installer needs 1.25 for the kernel, and Go 1.24 downloads it by itself unless you turned that off
 - Node.js 20+ (`node --version`)
 - Python 3.10+ (`python3 --version`)
 - jq (`jq --version`)

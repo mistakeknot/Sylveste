@@ -174,7 +174,7 @@ toml_escape_basic() {
 generate_commands() {
   local namespace_regex expected_files entries_file count namespace command_name src description out
   local body_tmp converted_tmp prompt_tmp
-  local regex_of="" local_command_regex=""  # no associative array: macOS ships bash 3.2
+  declare -A local_command_regexes=()
 
   entries_file="$(mktemp)"
   command_entries > "$entries_file"
@@ -192,13 +192,12 @@ generate_commands() {
     converted_tmp="$(mktemp)"
     prompt_tmp="$(mktemp)"
 
-    if [[ "$namespace" != "$regex_of" ]]; then
-      regex_of="$namespace"
-      local_command_regex="$(awk -F '\t' -v ns="$namespace" '$1 == ns { print $2 }' "$entries_file" | sort -u | paste -sd'|' -)"
+    if [[ -z "${local_command_regexes[$namespace]+set}" ]]; then
+      local_command_regexes["$namespace"]="$(awk -F '\t' -v ns="$namespace" '$1 == ns { print $2 }' "$entries_file" | sort -u | paste -sd'|' -)"
     fi
 
     strip_frontmatter "$src" > "$body_tmp"
-    convert_body_for_gemini "$body_tmp" "$converted_tmp" "$namespace" "$namespace_regex" "$local_command_regex"
+    convert_body_for_gemini "$body_tmp" "$converted_tmp" "$namespace" "$namespace_regex" "${local_command_regexes[$namespace]}"
 
     {
       echo "Generated from Demarch slash-command markdown."
