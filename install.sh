@@ -272,7 +272,7 @@ if [[ "$UNINSTALL" == true ]]; then
     }
     log "${BOLD}What may be left${RESET}"
     log "  Nothing below was changed. Some of it may be yours or in use, so look before you remove it."
-    log "  Go from top to bottom: the first commands need the folders that come later."
+    log "  Go from top to bottom: the first commands need the folders that come later, and may remove some of the rest."
     log ""
     for folder in "$OWN/codex" "${HOME}/.codex"; do
         printf -v quoted '%q' "$folder"

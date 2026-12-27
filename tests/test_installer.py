@@ -767,6 +767,13 @@ def test_the_other_uninstaller_does_the_same(box):
     assert f"claude plugin uninstall clavain@{OURS}" in box.calls() and "marketplace remove" not in box.calls()
 
 
+def test_the_other_uninstaller_never_runs_a_script_from_the_current_folder(box):
+    (box.work / "install.sh").write_text('echo "ran the wrong one" >> "$LOG"\n')
+    code, out = box.run("--uninstall", script=ROOT / "uninstall.sh")
+    assert code == 1 and "bash -s -- --uninstall" in out
+    assert box.calls() == ""
+
+
 # --- Gemini, with the real script and the files that this repository ships ---
 
 
