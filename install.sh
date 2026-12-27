@@ -277,12 +277,12 @@ if [[ "$UNINSTALL" == true ]]; then
     log ""
 
     # Only say what is there. Whether to remove it is up to its owner.
-    LINES=0
+    FOUND=0
     # Print "path: what it is" and the command for it. Say nothing when the path isn't there.
     left() {
         local path="$1" what="$2" quoted
         [[ -e "$path" || -L "$path" ]] || return 0
-        LINES=$((LINES + 1))
+        FOUND=$((FOUND + 1))
         shift 2
         printf '  %s\n' "$what: $path"
         if [[ $# -eq 0 ]]; then
@@ -308,7 +308,7 @@ if [[ "$UNINSTALL" == true ]]; then
     left "$script" "Gemini links" "bash $quoted uninstall"
     command=$(old_gemini_links command)
     if [[ -n "$command" ]]; then
-        LINES=$((LINES + 1))
+        FOUND=$((FOUND + 1))
         printf '  %s\n      %s\n' "Gemini links into the folder of an older version, or into a copy that you downloaded there" "$command"
     fi
     for path in "${HOME}/.kimi-code/config.toml" "${HOME}/.kimi-code/AGENTS.md" "$CODEX_DIR/config.toml" "$CODEX_DIR/AGENTS.md"; do
@@ -329,7 +329,7 @@ if [[ "$UNINSTALL" == true ]]; then
         left "$path" "Kernel database, with the runs of your projects"
     done
     left "$CODEX_DIR/.clavain-backups" "Files of yours that Clavain moved away when it was installed"
-    [[ "$LINES" -gt 0 ]] || log "  We found nothing else."
+    [[ "$FOUND" -gt 0 ]] || log "  We found nothing else."
     log ""
 
     if [[ "$DRY_RUN" == true ]]; then

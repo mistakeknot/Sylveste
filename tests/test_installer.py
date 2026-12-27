@@ -5,11 +5,14 @@ Every run gets a temporary HOME and stand-ins for git, go, claude and jq, so no
 test touches a real installation or the network.
 """
 
+import fcntl
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
+import termios
 from pathlib import Path
 
 import pytest
@@ -750,6 +753,48 @@ def test_uninstall_with_nothing_left_says_so(box):
     code, out = uninstall(box)
     assert code == 0, out
     assert "We found nothing else." in out
+
+
+@pytest.mark.parametrize("piped", [True, False])
+def test_uninstall_with_nothing_left_says_so_in_a_terminal(box, piped):
+    """In a terminal, bash itself sets LINES to the height of the window after each command."""
+    ours, theirs = os.openpty()
+    fcntl.ioctl(theirs, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 120, 0, 0))
+    script = INSTALLER.read_text()
+    done = subprocess.run(
+        ["bash", *(["-s", "--"] if piped else [str(INSTALLER)]), "--uninstall", "--dry-run"],
+        **({"input": script} if piped else {"stdin": theirs}),
+        cwd=box.work,
+        env={"HOME": str(box.home), "PATH": f"{box.bin}:/usr/bin:/bin", "LOG": str(box.log)},
+        text=True,
+        stdout=theirs,
+        stderr=theirs,
+        start_new_session=True,
+        timeout=60,
+    )
+    os.close(theirs)
+    out = ""
+    try:
+        while part := os.read(ours, 65536):
+            out += part.decode()
+    except OSError:  # how Linux says that the terminal is closed
+        pass
+    os.close(ours)
+    assert done.returncode == 0, out
+    assert "What may be left" in out
+    assert "We found nothing else." in out
+
+
+def test_script_uses_no_name_that_bash_sets_itself():
+    """Bash changes these while a script runs, or ignores what a script puts in them."""
+    names = {
+        "BASHPID", "COLUMNS", "DIRSTACK", "EPOCHREALTIME", "EPOCHSECONDS", "EUID", "FUNCNAME", "GROUPS", "HISTCMD", "HOSTNAME",
+        "HOSTTYPE", "LINENO", "LINES", "MACHTYPE", "MAPFILE", "OLDPWD", "OPTARG", "OPTIND", "OSTYPE", "PIPESTATUS", "PPID",
+        "PWD", "RANDOM", "REPLY", "SECONDS", "SHELLOPTS", "SHLVL", "SRANDOM", "UID",
+    }
+    for name in ("install.sh", "uninstall.sh", "scripts/install-gemini-interverse.sh"):
+        used = set(re.findall(r"\b([A-Z_][A-Z0-9_]*)(?:\[[^]]*\])?\+?=", (ROOT / name).read_text()))
+        assert not used & names, name
 
 
 @pytest.mark.parametrize("settings", [{"CLAUDE_STUCK": "1"}, {"NO_LIST": "1"}])
