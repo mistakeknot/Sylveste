@@ -15,18 +15,98 @@
 
 set -euo pipefail
 
-# --- Shared helpers ---
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DRY_RUN=false  # must be set before sourcing (run() depends on it)
-source "$SCRIPT_DIR/lib/installer-common.sh"
+# The braces make bash read the whole script before it runs anything. Piped from
+# curl, a cut-off download then does nothing, and no command can read the rest
+# of the script as its own input.
+{
+
+# Local sources are used only from the folder this script is in, whatever the
+# current directory is: that may be somebody else's project. Empty when piped in.
+SCRIPT_DIR=""
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+fi
+DRY_RUN=false
+
+# This script must work alone, so it carries its own copy of the helpers in
+# lib/installer-common.sh (used by uninstall.sh). A test keeps the two the same.
+# --- Colors (TTY-aware) ---
+if [ -t 1 ]; then
+    RED='\033[0;31m'
+    GREEN='\033[0;32m'
+    YELLOW='\033[0;33m'
+    BLUE='\033[0;34m'
+    BOLD='\033[1m'
+    DIM='\033[2m'
+    RESET='\033[0m'
+else
+    RED=''
+    GREEN=''
+    YELLOW=''
+    BLUE=''
+    BOLD=''
+    DIM=''
+    RESET=''
+fi
+
+# --- Logging ---
+log() { printf "%b\n" "$*"; }
+success() { printf "${GREEN}  ✓ %s${RESET}\n" "$*"; }
+warn() { printf "${YELLOW}  ! %s${RESET}\n" "$*"; }
+fail() { printf "${RED}  ✗ %s${RESET}\n" "$*"; }
+
+# --- Command execution (dry-run aware) ---
+# Requires DRY_RUN to be set by the sourcing script.
+run() {
+    if [[ "$DRY_RUN" == true ]]; then
+        printf "${DIM}  [DRY RUN] %s${RESET}\n" "$*"
+        return 0
+    fi
+    "$@"
+}
+# --- End of shared helpers ---
+
+# Run a command quietly. If it fails, show the last lines it printed.
+try() {
+    local out
+    if out=$("$@" 2>&1); then
+        return 0
+    fi
+    printf '%s\n' "$out" | tail -n 8 | sed 's/^/      /'
+    return 1
+}
+
+# Clone a repository, or update the copy that is already there.
+fetch_checkout() {
+    local url="$1" dir="$2"
+    if [[ "$DRY_RUN" == true ]]; then
+        log "  ${DIM}[DRY RUN] Would clone or update ${url} in ${dir}${RESET}"
+    elif [[ -d "$dir/.git" ]]; then
+        log "  Updating $dir"
+        try git -C "$dir" pull --ff-only || warn "Update failed, using the copy that is already there"
+        try git -C "$dir" submodule update --init --recursive || warn "Could not update every part of $dir"
+    else
+        log "  Cloning $url"
+        try git clone --recursive "$url" "$dir" || warn "Could not clone $url completely"
+    fi
+}
 
 # --- State ---
 VERBOSE=false
 UPDATE_ONLY=false
 UNINSTALL=false
 AGENCY=""
-HAS_BD=false
 CACHE_DIR="${HOME}/.claude/plugins/cache"
+
+# What this run really did. Each part ends as installed, present, failed or skipped.
+IC_BIN="${HOME}/.local/bin/ic"
+KERNEL=failed   KERNEL_WHY=""
+PLUGIN=failed   PLUGIN_WHY=""  PLUGIN_OFF=false
+COMPANIONS_WHY=""
+DISABLED=""
+CODEX=skipped   CODEX_WHY=""
+GEMINI=skipped  GEMINI_WHY=""
+KIMI=skipped    KIMI_WHY=""
 
 # --- Parse arguments ---
 for arg in "$@"; do
@@ -48,7 +128,8 @@ Flags:
   --agency=NAME Explicitly install one discovered first-class agency and exit
 
 Prerequisites:
-  Required: jq, Go 1.22+ (builds ic kernel and clavain-cli), git
+  Required: jq, git, Go 1.25+ (builds ic kernel and clavain-cli; Go 1.21-1.24
+            also works when it may download the newer version itself)
   Optional: Claude Code CLI, Codex CLI, Gemini CLI, Beads CLI (bd)
 
 Go is required because the intercore kernel (ic) and clavain-cli are Go
@@ -80,6 +161,10 @@ if [[ -n "$AGENCY" ]]; then
         printf '%s%s%s\n' "$RED" '--agency cannot be combined with --uninstall' "$RESET"
         exit 1
     fi
+    if [[ -z "$SCRIPT_DIR" ]]; then
+        fail "--agency needs a Sylveste checkout: clone the repository and run install.sh from there"
+        exit 1
+    fi
     AGENCY_ROOT="${SYLVESTE_ROOT:-$SCRIPT_DIR}"
     AGENCY_ARGS=(--root "$AGENCY_ROOT" install "$AGENCY")
     [[ "$DRY_RUN" == true ]] && AGENCY_ARGS+=(--dry-run)
@@ -94,7 +179,8 @@ debug() {
 
 find_local_clavain_source() {
     local candidate
-    for candidate in "os/Clavain" "os/clavain"; do
+    [[ -n "$SCRIPT_DIR" ]] || return 1
+    for candidate in "$SCRIPT_DIR/os/Clavain" "$SCRIPT_DIR/os/clavain"; do
         if [[ -f "$candidate/scripts/install-codex-interverse.sh" ]]; then
             printf '%s\n' "$candidate"
             return 0
@@ -105,14 +191,52 @@ find_local_clavain_source() {
 
 # --- Uninstall ---
 if [[ "$UNINSTALL" == true ]]; then
+    PROBLEMS=false
+    # In a preview nothing is removed, so never say that it was.
+    removed() { [[ "$DRY_RUN" == true ]] || success "$@"; }
+
+    # Delete one of our own files or links. A failure must not end the run.
+    drop() {
+        if run rm -f "$1"; then
+            return 0
+        fi
+        warn "Could not remove $1"
+        PROBLEMS=true
+        return 1
+    }
+
+    # Whatever may hold someone's work is never deleted, only moved to this folder.
+    SAVED="${HOME}/sylveste-removed-$(date +%Y%m%d-%H%M%S)"
+    set_aside() {
+        if [[ "$DRY_RUN" == true ]]; then
+            log "  ${DIM}[DRY RUN] Would move $1 to ${SAVED}${RESET}"
+        elif (umask 077 && mkdir -p "$SAVED") && mv "$1" "$SAVED/"; then
+            success "Moved to ${SAVED}: $1"
+        else
+            warn "Could not move $1, so it stays"
+            PROBLEMS=true
+            return 1
+        fi
+    }
+
     log ""
     log "${BOLD}Sylveste Uninstaller${RESET}"
     log "${DIM}Removing Clavain + Interverse components${RESET}"
     log ""
 
     if [[ "$DRY_RUN" != true ]]; then
-        printf "${YELLOW}This will remove Sylveste components. Continue? [y/N] ${RESET}"
-        read -r confirm
+        log "This removes Sylveste's plugins, programs, skill links and entries in Codex's settings."
+        log "Our repositories in ~/.codex, our Codex prompts, the generated Gemini skills and the"
+        log "kernel database (~/.clavain/intercore.db, with the data of the projects in your home folder) are"
+        log "not deleted. They move to ${SAVED}"
+        printf "${YELLOW}Continue? [y/N] ${RESET}"
+        confirm=""
+        if [[ -n "$SCRIPT_DIR" ]]; then
+            read -r confirm || true
+        else
+            # Piped in: stdin was the script itself, so ask the terminal.
+            { read -r confirm < /dev/tty; } 2>/dev/null || true
+        fi
         if [[ "$confirm" != "y" && "$confirm" != "Y" ]]; then
             log "Aborted."
             exit 0
@@ -122,91 +246,224 @@ if [[ "$UNINSTALL" == true ]]; then
     # Remove Claude Code plugins
     if command -v claude &>/dev/null; then
         log "${BOLD}Removing Claude Code plugins...${RESET}"
+        CLAUDE_ERRORS=""
+        # Run claude quietly and remember what it said when it failed. It must not
+        # read our own input, which may be the rest of a list or of this script.
+        ask_claude() {
+            local out
+            if [[ "$DRY_RUN" == true ]]; then
+                run claude "$@"
+            elif ! out=$(claude "$@" < /dev/null 2>&1); then
+                CLAUDE_ERRORS+="$out"$'\n'
+                return 1
+            fi
+        }
 
         # Remove Clavain plugin
-        if run claude plugin uninstall clavain@interagency-marketplace 2>/dev/null; then
-            success "Clavain plugin removed"
+        if ask_claude plugin uninstall clavain@interagency-marketplace; then
+            removed "Clavain plugin removed"
         else
-            warn "Clavain plugin not found or already removed"
+            debug "claude could not uninstall Clavain, or it was not installed"
         fi
 
         # Remove companion plugins via modpack list
-        CLAVAIN_DIR=$(find "${CACHE_DIR}/interagency-marketplace/clavain" -name "agent-rig.json" -exec dirname {} \; 2>/dev/null | sort -V | tail -1)
+        CLAVAIN_DIR=$(find "${CACHE_DIR}/interagency-marketplace/clavain" -name "agent-rig.json" -exec dirname {} \; 2>/dev/null | sort -V | tail -1 || true)
         if [[ -n "$CLAVAIN_DIR" ]] && [[ -f "$CLAVAIN_DIR/agent-rig.json" ]] && command -v jq &>/dev/null; then
-            jq -r '.plugins.recommended[]?.source // empty, .plugins.required[]?.source // empty' "$CLAVAIN_DIR/agent-rig.json" 2>/dev/null | while IFS= read -r plugin_src; do
-                [[ -n "$plugin_src" ]] || continue
-                if run claude plugin uninstall "$plugin_src" 2>/dev/null; then
-                    success "Removed $plugin_src"
+            while IFS= read -r plugin_src; do
+                # Plugins from other marketplaces may have been there before us.
+                [[ "$plugin_src" == *@interagency-marketplace ]] || continue
+                if ask_claude plugin uninstall "$plugin_src"; then
+                    removed "Removed $plugin_src"
                 else
-                    debug "Skip $plugin_src (not installed or already removed)"
+                    debug "Skip $plugin_src (not installed, or claude could not uninstall it)"
                 fi
-            done
+            done < <(jq -r '.plugins.recommended[]?.source // empty, .plugins.required[]?.source // empty' "$CLAVAIN_DIR/agent-rig.json" 2>/dev/null)
         fi
 
         # Remove marketplace
-        if run claude plugin marketplace remove interagency-marketplace 2>/dev/null; then
-            success "Marketplace removed"
+        if ask_claude plugin marketplace remove interagency-marketplace; then
+            removed "Marketplace removed"
         else
-            warn "Marketplace not found or already removed"
+            debug "claude could not remove the marketplace, or it was not there"
+        fi
+
+        # claude also fails for what was never installed, so only its lists tell what is left.
+        if [[ "$DRY_RUN" != true ]]; then
+            left=""
+            if listed=$(claude plugin list < /dev/null 2>&1); then
+                left=$(printf '%s\n' "$listed" | grep -Eo '[[:alnum:]._-]+@interagency-marketplace' | sort -u | tr '\n' ' ' || true)
+            else
+                warn "'claude plugin list' failed, so we can't tell whether our plugins are gone"
+                PROBLEMS=true
+            fi
+            if ! listed=$(claude plugin marketplace list < /dev/null 2>&1); then
+                warn "'claude plugin marketplace list' failed, so we can't tell whether our marketplace is gone"
+                PROBLEMS=true
+            elif [[ "$listed" == *interagency-marketplace* ]]; then
+                left+="and the marketplace interagency-marketplace"
+            fi
+            if [[ -n "$left" ]]; then
+                warn "Still in Claude Code: ${left#and }"
+                printf '%s' "$CLAUDE_ERRORS" | tail -n 8 | sed 's/^/      /'
+                PROBLEMS=true
+            elif [[ "$PROBLEMS" == false ]]; then
+                success "None of our plugins are left in Claude Code"
+            fi
         fi
         log ""
+    elif grep -q '@interagency-marketplace' "${HOME}/.claude/plugins/installed_plugins.json" 2>/dev/null; then
+        warn "Our Claude Code plugins stay: the claude command that removes them wasn't found"
+        PROBLEMS=true
     fi
 
     # Remove ic binary and database
     log "${BOLD}Removing ic kernel...${RESET}"
     if [[ -f "${HOME}/.local/bin/ic" ]]; then
-        run rm -f "${HOME}/.local/bin/ic"
-        success "ic binary removed"
+        if drop "${HOME}/.local/bin/ic"; then removed "ic binary removed"; fi
     else
         debug "ic binary not found"
     fi
-    for ic_db in "${HOME}/.clavain/intercore.db" ".clavain/intercore.db"; do
-        if [[ -f "$ic_db" ]]; then
-            run rm -f "$ic_db"
-            success "ic database removed: $ic_db"
-        fi
+    for database in "${HOME}/.clavain/intercore.db"*; do
+        [[ -f "$database" ]] || continue
+        set_aside "$database" || true
     done
     log ""
 
-    # Remove Codex skills
-    if [[ -d "${HOME}/.agents/skills/clavain" ]] || [[ -d "${HOME}/.codex/clavain" ]]; then
-        log "${BOLD}Removing Codex skills...${RESET}"
-        # Remove skill symlinks
+    # Remove Codex integration
+    if [[ -d "${HOME}/.agents/skills" ]] || [[ -d "${HOME}/.codex" ]]; then
+        log "${BOLD}Removing Codex integration...${RESET}"
+        CODEX_DIR="${CODEX_HOME:-${HOME}/.codex}"
+        # Set aside the prompts that our installers wrote. They all carry this sentence,
+        # but someone may have added to them.
+        prompts=0
+        for prompt in "$CODEX_DIR/prompts"/*.md; do
+            [[ -f "$prompt" ]] || continue
+            grep -Eq 'prompt wrapper generated from (companion|Clavain) command source' "$prompt" || continue
+            if [[ "$DRY_RUN" == true ]] ||
+                { (umask 077 && mkdir -p "$SAVED/codex-prompts") && mv "$prompt" "$SAVED/codex-prompts/"; }; then
+                prompts=$((prompts + 1))
+            else
+                warn "Could not move $prompt, so it stays"
+                PROBLEMS=true
+            fi
+        done
+        if [[ "$DRY_RUN" == true ]]; then
+            log "  ${DIM}[DRY RUN] Would move $prompts Codex prompts to ${SAVED}/codex-prompts${RESET}"
+        elif [[ "$prompts" -gt 0 ]]; then
+            success "Moved to ${SAVED}/codex-prompts: $prompts Codex prompts"
+        fi
+
+        # Clavain also writes into three files of Codex. Print those that still have our entries.
+        codex_leftovers() {
+            local file found=""
+            for file in hooks.json config.toml AGENTS.md; do
+                if grep -Eq 'BEGIN CLAVAIN|/\.codex/clavain/|/(remontoire-attention|codex-session-refresh|context-gateway)\.sh' \
+                    "$CODEX_DIR/$file" 2>/dev/null; then
+                    found+=" $CODEX_DIR/$file"
+                fi
+            done
+            printf '%s' "${found# }"
+        }
+        # Only Clavain's own script can take them out. Skills and prompts are done here: that
+        # script would also delete prompts and stop at a skill folder that someone made.
+        CODEX_PREVIEWED=false
+        clean_codex_files() {
+            local script="$1/scripts/install-codex.sh"
+            [[ -n "$(codex_leftovers)" && -f "$script" && "$CODEX_PREVIEWED" == false ]] || return 0
+            if [[ "$DRY_RUN" == true ]]; then
+                CODEX_PREVIEWED=true
+                log "  ${DIM}[DRY RUN] Would run bash $script uninstall --source $1${RESET}"
+            elif try env AGENTS_SKILLS_DIR="$SAVED/none" CODEX_PROMPTS_DIR="$SAVED/none" \
+                bash "$script" uninstall --source "$1" && [[ -z "$(codex_leftovers)" ]]; then
+                success "Clavain's entries removed from Codex's hooks.json, config.toml and AGENTS.md"
+            fi
+        }
+        # Git worktrees made from a checkout have its path, so they stop working when it moves.
+        repair_worktrees() {
+            local from="$1" to entry path inside=() count=0
+            to="$SAVED/$(basename "$1")"
+            [[ ! -L "$to" ]] || return 0
+            for entry in "$to/.git/worktrees"/*/gitdir; do
+                [[ -f "$entry" ]] || continue
+                path=$(<"$entry")
+                path="${path%/.git}"
+                if [[ "$path" == "$from"/* ]]; then
+                    path="$to${path#"$from"}"
+                    inside+=("$path")
+                fi
+                [[ ! -d "$path" ]] || count=$((count + 1))
+            done
+            [[ "$count" -gt 0 ]] || return 0
+            if try git -C "$to" worktree repair ${inside[@]+"${inside[@]}"}; then
+                warn "$count git worktrees of $from now use $to: keep that folder as long as you need them"
+            else
+                warn "Git worktrees of $from stopped working. Run: git -C $to worktree repair"
+                PROBLEMS=true
+            fi
+        }
+
+        # Only checkouts of our own repositories, never everything with a similar name.
+        # Without git we can't tell, so then they all stay.
+        HAS_GIT=false
+        git version &>/dev/null && HAS_GIT=true
+        OUR_CHECKOUTS=()
+        for repo_dir in "${HOME}/.codex"/*; do
+            [[ -d "$repo_dir/.git" ]] || continue
+            origin=$(git -C "$repo_dir" remote get-url origin 2>/dev/null || true)
+            origin="${origin%.git}"
+            name=$(basename "$repo_dir")
+            if [[ "$origin" == "https://github.com/mistakeknot/$name" || "$origin" == "git@github.com:mistakeknot/$name" ||
+                ( "$name" == clavain && "$origin" == *mistakeknot/Clavain ) ]]; then
+                if [[ "$name" == clavain ]]; then
+                    clean_codex_files "$repo_dir"
+                    if [[ "$DRY_RUN" != true && -n "$(codex_leftovers)" ]]; then
+                        warn "Keeping $repo_dir, because Codex still uses it"
+                        continue
+                    fi
+                fi
+                if set_aside "$repo_dir"; then
+                    OUR_CHECKOUTS+=("$repo_dir")
+                    [[ "$DRY_RUN" == true ]] || repair_worktrees "$repo_dir"
+                fi
+            elif [[ "$name" == clavain || "$name" == inter* ]]; then
+                if [[ "$HAS_GIT" == true ]]; then
+                    warn "Keeping $repo_dir: it isn't a checkout of github.com/mistakeknot/$name"
+                else
+                    warn "Keeping $repo_dir: without git its origin can't be checked"
+                fi
+            fi
+        done
+        # Clavain may also have been installed from the checkout that this script is in.
+        if source_dir=$(find_local_clavain_source); then clean_codex_files "$source_dir"; fi
+        leftovers=$(codex_leftovers)
+        if [[ "$DRY_RUN" != true && -n "$leftovers" ]]; then
+            warn "Clavain's entries are still in: $leftovers"
+            log "      Take them out yourself, or run this from your Clavain checkout and then uninstall again:"
+            log "      bash scripts/install-codex.sh uninstall"
+            PROBLEMS=true
+        fi
+        # Remove skill links that point into them
+        links=0
         for link in "${HOME}/.agents/skills"/*; do
             [[ -L "$link" ]] || continue
             target=$(readlink "$link" 2>/dev/null || true)
-            if [[ "$target" == */.codex/* ]] || [[ "$target" == *interagency-marketplace/clavain/* ]]; then
-                run rm -f "$link"
-                debug "Removed symlink: $(basename "$link")"
+            ours=false
+            [[ "$target" == *interagency-marketplace/clavain/* ]] && ours=true
+            for repo_dir in ${OUR_CHECKOUTS[@]+"${OUR_CHECKOUTS[@]}"}; do
+                [[ "$target/" == "$repo_dir"/* ]] && ours=true
+            done
+            if [[ "$ours" == true ]] && drop "$link"; then
+                links=$((links + 1))
             fi
         done
-        # Remove Codex prompt wrappers
-        if [[ -d "${HOME}/.codex/prompts" ]]; then
-            run rm -f "${HOME}/.codex/prompts"/clavain-*.md
-            success "Codex prompt wrappers removed"
-        fi
-        # Remove Clavain Codex checkout
-        if [[ -d "${HOME}/.codex/clavain" ]]; then
-            run rm -rf "${HOME}/.codex/clavain"
-            success "Clavain Codex checkout removed"
-        fi
-        # Remove companion plugin checkouts
-        for repo_dir in "${HOME}/.codex"/inter*; do
-            [[ -d "$repo_dir/.git" ]] || continue
-            run rm -rf "$repo_dir"
-            debug "Removed $(basename "$repo_dir")"
-        done
-        [[ -d "${HOME}/.codex/tldr-swinton" ]] && run rm -rf "${HOME}/.codex/tldr-swinton"
-        [[ -d "${HOME}/.codex/tool-time" ]] && run rm -rf "${HOME}/.codex/tool-time"
-        success "Codex skills and companion repos removed"
+        removed "Codex skill links removed: $links"
         log ""
     fi
 
     # Remove Gemini skills
     if [[ -d "${HOME}/.gemini/generated-skills" ]]; then
         log "${BOLD}Removing Gemini skills...${RESET}"
-        run rm -rf "${HOME}/.gemini/generated-skills"
-        success "Gemini generated skills removed"
+        set_aside "${HOME}/.gemini/generated-skills" || true
         log ""
     fi
 
@@ -214,39 +471,58 @@ if [[ "$UNINSTALL" == true ]]; then
     if [[ -d "${HOME}/.kimi-code" ]]; then
         log "${BOLD}Removing Kimi integration...${RESET}"
         KIMI_SOURCE=""
-        if [[ -f "os/Clavain/scripts/install-kimi.sh" ]]; then
-            KIMI_SOURCE="$(cd "os/Clavain" && pwd)"
-        elif [[ -f "$SCRIPT_DIR/os/Clavain/scripts/install-kimi.sh" ]]; then
+        if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/os/Clavain/scripts/install-kimi.sh" ]]; then
             KIMI_SOURCE="$SCRIPT_DIR/os/Clavain"
         fi
         if [[ -n "$KIMI_SOURCE" ]]; then
             if [[ "$DRY_RUN" == true ]]; then
                 log "  ${DIM}[DRY RUN] Would run bash ${KIMI_SOURCE}/scripts/install-kimi.sh uninstall --source ${KIMI_SOURCE}${RESET}"
             elif bash "$KIMI_SOURCE/scripts/install-kimi.sh" uninstall --source "$KIMI_SOURCE" >/dev/null 2>&1; then
-                success "Kimi integration removed"
+                removed "Kimi integration removed"
             else
                 warn "Kimi uninstall reported errors"
+                PROBLEMS=true
             fi
         else
-            run rm -f "${HOME}/.agents/skills/clavain"
-            success "Kimi skills symlink removed (managed blocks in ~/.kimi-code left in place)"
+            link="${HOME}/.agents/skills/clavain"
+            if [[ -L "$link" && "$(readlink "$link")" == */os/Clavain/skills* ]] && drop "$link"; then
+                removed "Kimi skill link removed"
+            fi
+            if grep -rqs --include=config.toml --include=AGENTS.md 'BEGIN CLAVAIN' "${HOME}/.kimi-code"; then
+                warn "Our blocks in ~/.kimi-code stay: only a Sylveste checkout can remove them"
+                [[ ! -f "${HOME}/.local/share/Sylveste/install.sh" ]] || log "      bash ~/.local/share/Sylveste/install.sh --uninstall"
+                PROBLEMS=true
+            fi
         fi
         log ""
     fi
 
     # Remove clavain-cli symlink
     if [[ -L "${HOME}/.local/bin/clavain-cli" ]]; then
-        run rm -f "${HOME}/.local/bin/clavain-cli"
-        success "clavain-cli symlink removed"
+        if drop "${HOME}/.local/bin/clavain-cli"; then removed "clavain-cli link removed"; fi
     fi
 
-    log "${GREEN}✓ Sylveste uninstalled.${RESET}"
+    if [[ "$DRY_RUN" == true ]]; then
+        log "${BOLD}This was a preview. Nothing was changed.${RESET}"
+        exit 0
+    fi
+    if [[ "$PROBLEMS" == true ]]; then
+        log "${RED}✗ Sylveste is only partly uninstalled, see the warnings above.${RESET}"
+    else
+        log "${GREEN}✓ Sylveste uninstalled.${RESET}"
+    fi
+    [[ ! -d "$SAVED" ]] || log "  Moved, not deleted: ${SAVED}. Delete it when you don't need it any more."
     log ""
     log "  Remaining (not removed automatically):"
     log "  - Beads data in .beads/ directories (project-specific)"
     log "  - Claude Code settings in ~/.claude/ (shared with other plugins)"
+    log "  - Kernel data in .clavain/ directories of your projects"
+    log "  - Plugins from other marketplaces, and folders in ~/.codex that aren't ours"
+    [[ ! -d "${HOME}/.local/share/Sylveste" ]] || log "  - Our repository in ~/.local/share/Sylveste, used for Gemini and Kimi"
+    [[ ! -d "${CODEX_HOME:-${HOME}/.codex}/.clavain-backups" ]] || log "  - Backups of Codex's settings in ${CODEX_HOME:-~/.codex}/.clavain-backups"
     log "  - Go toolchain"
     log ""
+    [[ "$PROBLEMS" == false ]] || exit 1
     exit 0
 fi
 
@@ -286,19 +562,31 @@ fi
 
 # go (REQUIRED, builds intercore kernel)
 if command -v go &>/dev/null; then
-    go_ver=$(go version | grep -Eo 'go[0-9]+\.[0-9]+' | head -1 | sed 's/go//')
+    # GOTOOLCHAIN=local: otherwise Go may download the version that a go.mod in
+    # the current directory asks for, and fail if it can't.
+    go_ver=$(GOTOOLCHAIN=local go version | grep -Eo 'go[0-9]+\.[0-9]+' | head -1 | sed 's/go//' || true)
+    if [[ -z "$go_ver" ]]; then
+        fail "go was found, but 'go version' doesn't work"
+        log "  Reinstall Go: ${BLUE}https://go.dev/dl/${RESET}"
+        exit 1
+    fi
     go_major="${go_ver%%.*}"
     go_minor="${go_ver#*.}"
-    if [[ "$go_major" -ge 2 ]] || { [[ "$go_major" -eq 1 ]] && [[ "$go_minor" -ge 22 ]]; }; then
-        success "go ${go_ver} found (>= 1.22)"
+    go_fetch="${GOTOOLCHAIN:-$(cd / && go env GOTOOLCHAIN 2>/dev/null || true)}"
+    # The kernel and clavain-cli need Go 1.25. Since 1.21, Go downloads a newer
+    # version for such a build itself, unless GOTOOLCHAIN forbids it.
+    if [[ "$go_major" -ge 2 ]] || { [[ "$go_major" -eq 1 ]] && [[ "$go_minor" -ge 25 ]]; }; then
+        success "go ${go_ver} found (>= 1.25)"
+    elif [[ "$go_major" -eq 1 && "$go_minor" -ge 21 && ( "$go_fetch" == *auto || "$go_fetch" == go1.2[5-9]* ) ]]; then
+        success "go ${go_ver} found (Go will download version 1.25 for the build)"
     else
-        fail "go ${go_ver} found but >= 1.22 required"
+        fail "go ${go_ver} found but >= 1.25 required"
         log "  Update Go: ${BLUE}https://go.dev/dl/${RESET}"
         exit 1
     fi
 else
     fail "go not found"
-    log "  Go >= 1.22 is required to build the intercore kernel."
+    log "  Go >= 1.25 is required to build the intercore kernel."
     log "  Install: ${BLUE}https://go.dev/dl/${RESET}"
     exit 1
 fi
@@ -308,14 +596,13 @@ if command -v git &>/dev/null; then
     success "git found"
     debug "$(command -v git)"
 else
-    warn "git not found (not required, but recommended)"
+    warn "git not found. Without it the kernel source can't be downloaded."
 fi
 
 # bd / Beads CLI (OPTIONAL)
 if command -v bd &>/dev/null; then
     success "bd (Beads CLI) found"
     debug "$(command -v bd)"
-    HAS_BD=true
 else
     warn "Beads CLI (bd) not found. Install with: go install github.com/steveyegge/beads/cmd/bd@latest"
 fi
@@ -323,54 +610,38 @@ fi
 log ""
 
 # --- Installation ---
-log "${BOLD}Installing...${RESET}"
+if [[ "$DRY_RUN" == true ]]; then
+    log "${BOLD}Preview of the steps (nothing will be changed)...${RESET}"
+else
+    log "${BOLD}Installing...${RESET}"
+fi
 
-if [[ "$HAS_CLAUDE" == true ]]; then
-    # Step 0: Fix stale marketplace paths in known_marketplaces.json
-    # Claude Code stores absolute installLocation paths at add-time. If the user's
-    # $HOME has changed (different machine, different user, dotfile sync), marketplace
-    # update fails trying to clone to a nonexistent path. Fix: rewrite all
-    # installLocation values to use the current $HOME.
-    KNOWN_MKT="${HOME}/.claude/plugins/known_marketplaces.json"
-    if [[ -f "$KNOWN_MKT" ]] && command -v jq &>/dev/null; then
-        EXPECTED_PREFIX="${HOME}/.claude/plugins/marketplaces"
-        NEEDS_FIX=$(jq -r --arg pfx "$EXPECTED_PREFIX" '
-            to_entries[]
-            | select(.value.installLocation != null)
-            | select(.value.installLocation | startswith($pfx) | not)
-            | .key' "$KNOWN_MKT" 2>/dev/null)
-        if [[ -n "$NEEDS_FIX" ]]; then
-            debug "Fixing stale marketplace paths in known_marketplaces.json"
-            jq --arg prefix "$EXPECTED_PREFIX" '
-                to_entries | map(
-                    if .value.installLocation != null then
-                        .value.installLocation = ($prefix + "/" + .key)
-                    else . end
-                ) | from_entries' "$KNOWN_MKT" > "${KNOWN_MKT}.tmp" && \
-                mv "${KNOWN_MKT}.tmp" "$KNOWN_MKT"
-            success "Fixed marketplace paths for current \$HOME"
+# Sets PLUGIN and PLUGIN_WHY. A failure here must not stop the kernel build.
+install_claude_plugins() {
+    # Step 0: Fix a stale path of our own marketplace
+    # Claude Code stores the absolute path when a marketplace is added. If $HOME
+    # has changed since, updating fails on a folder that isn't there. Never touch
+    # other marketplaces, or ours if the folder exists (added from a checkout).
+    local known="${HOME}/.claude/plugins/known_marketplaces.json"
+    local wanted="${HOME}/.claude/plugins/marketplaces/interagency-marketplace"
+    local current=""
+    if [[ -f "$known" ]]; then
+        current=$(jq -r '.["interagency-marketplace"].installLocation // empty' "$known" 2>/dev/null) ||
+            warn "Could not read $known, leaving it as it is"
+    fi
+    if [[ -n "$current" && "$current" != "$wanted" && ! -d "$current" ]]; then
+        if [[ "$DRY_RUN" == true ]]; then
+            log "  ${DIM}[DRY RUN] Would fix the path of interagency-marketplace in $known${RESET}"
+        elif [[ -L "$known" ]]; then
+            warn "The path of interagency-marketplace is out of date in $known. That file is a link, so please correct it yourself"
+        elif jq --arg path "$wanted" '.["interagency-marketplace"].installLocation = $path' "$known" > "${known}.tmp" &&
+            mv "${known}.tmp" "$known"; then
+            success "Fixed the path of interagency-marketplace"
+        else
+            rm -f "${known}.tmp"
+            warn "Could not fix the path of interagency-marketplace"
         fi
     fi
-
-    # Step 0b: Remove legacy superpowers/compound-engineering marketplaces
-    LEGACY_MARKETPLACES=(superpowers-marketplace every-marketplace)
-    for mkt in "${LEGACY_MARKETPLACES[@]}"; do
-        if [[ -f "$KNOWN_MKT" ]] && jq -e --arg m "$mkt" 'has($m)' "$KNOWN_MKT" &>/dev/null; then
-            log "  Removing legacy marketplace: $mkt"
-            if [[ "$DRY_RUN" == true ]]; then
-                log "  ${DIM}[DRY RUN] Would remove $mkt from known_marketplaces.json${RESET}"
-            else
-                # Remove from known_marketplaces.json
-                jq --arg m "$mkt" 'del(.[$m])' "$KNOWN_MKT" > "${KNOWN_MKT}.tmp" && \
-                    mv "${KNOWN_MKT}.tmp" "$KNOWN_MKT"
-                # Remove marketplace checkout directory
-                if [[ -d "${HOME}/.claude/plugins/marketplaces/$mkt" ]]; then
-                    rm -rf "${HOME}/.claude/plugins/marketplaces/$mkt"
-                fi
-                success "Removed legacy marketplace: $mkt"
-            fi
-        fi
-    done
 
     # Step 0c: Remove stale plugin cache entries for plugins that moved
     # interserve was converted from marketplace plugin to Clavain skill — stale cache causes plugin-not-found errors
@@ -382,8 +653,11 @@ if [[ "$HAS_CLAUDE" == true ]]; then
             if [[ "$DRY_RUN" == true ]]; then
                 log "  ${DIM}[DRY RUN] Would remove $STALE_DIR${RESET}"
             else
-                rm -rf "$STALE_DIR"
-                success "Removed stale plugin: $sp"
+                if rm -rf "$STALE_DIR"; then
+                    success "Removed stale plugin: $sp"
+                else
+                    warn "Could not remove $STALE_DIR"
+                fi
             fi
         fi
     done
@@ -398,14 +672,15 @@ if [[ "$HAS_CLAUDE" == true ]]; then
         else
             fail "Marketplace add failed:"
             log "  $MARKET_OUT"
-            exit 1
+            PLUGIN_WHY="the plugin marketplace could not be added"
+            return 0
         fi
     fi
 
     # Step 1b: Update marketplace (ensures latest plugin versions)
     log "  Updating marketplace..."
     if run claude plugin marketplace update interagency-marketplace 2>&1; then
-        [[ "$DRY_RUN" != true ]] && success "Marketplace updated"
+        [[ "$DRY_RUN" != true ]] && success "Marketplace updated" || true
     else
         warn "Marketplace update returned non-zero (continuing with cached version)"
     fi
@@ -413,19 +688,40 @@ if [[ "$HAS_CLAUDE" == true ]]; then
     # Step 2: Install Clavain
     log "  Installing Clavain..."
     if INSTALL_OUT=$(run claude plugin install clavain@interagency-marketplace 2>&1); then
-        [[ "$DRY_RUN" != true ]] && success "Clavain installed" || true
+        PLUGIN=installed
     else
         if echo "$INSTALL_OUT" | grep -qi "already"; then
-            [[ "$DRY_RUN" != true ]] && success "Clavain already installed" || true
+            PLUGIN=present
         else
             fail "Clavain install failed:"
             log "  $INSTALL_OUT"
-            exit 1
+            PLUGIN_WHY="'claude plugin install' failed"
+            return 0
+        fi
+    fi
+
+    # Believe Claude Code's own list, not the exit code of the install command.
+    if [[ "$DRY_RUN" != true ]]; then
+        local listed
+        listed=$(claude plugin list 2>&1 || true)
+        if [[ "$listed" == *clavain@interagency-marketplace* ]]; then
+            success "Clavain is in 'claude plugin list'"
+            # Its entry ends at the next empty line and has a line "Status: ... disabled".
+            listed=$(printf '%s\n' "$listed" | sed -n '/clavain@interagency-marketplace/,/^[[:space:]]*$/p')
+            if [[ "$listed" == *disabled* && "$listed" != *enabled* ]]; then
+                PLUGIN_OFF=true
+                PLUGIN_WHY="it is turned off"
+            fi
+        else
+            PLUGIN=failed
+            PLUGIN_WHY="it is missing from 'claude plugin list'"
+            fail "Clavain is missing from 'claude plugin list'"
+            return 0
         fi
     fi
 
     # Step 3: Install Interverse companion plugins
-    CLAVAIN_DIR=$(find "${CACHE_DIR}/interagency-marketplace/clavain" -name "agent-rig.json" -exec dirname {} \; 2>/dev/null | sort -V | tail -1)
+    CLAVAIN_DIR=$(find "${CACHE_DIR}/interagency-marketplace/clavain" -name "agent-rig.json" -exec dirname {} \; 2>/dev/null | sort -V | tail -1 || true)
     MODPACK="${CLAVAIN_DIR}/scripts/modpack-install.sh"
 
     if [[ -n "$CLAVAIN_DIR" ]] && [[ -f "$MODPACK" ]]; then
@@ -449,6 +745,7 @@ if [[ "$HAS_CLAUDE" == true ]]; then
                 success "Installed ${N_INSTALLED} new plugins (${N_PRESENT} already present)"
                 if [[ "$N_FAILED" != "0" ]] && [[ "$N_FAILED" != "null" ]]; then
                     warn "${N_FAILED} plugins failed to install"
+                    COMPANIONS_WHY="${N_FAILED} of them failed to install"
                     echo "$MODPACK_OUT" | jq -r '.failed[]' 2>/dev/null | while read -r p; do
                         warn "  Failed: $p"
                     done
@@ -460,90 +757,99 @@ if [[ "$HAS_CLAUDE" == true ]]; then
             fi
         else
             warn "Modpack install had errors (continuing)"
+            COMPANIONS_WHY="their installer reported errors"
             [[ "$VERBOSE" == true ]] && log "  $MODPACK_OUT"
+        fi
+        # The companion installer turns off plugins that clash with Clavain.
+        DISABLED=$(echo "$MODPACK_OUT" | jq -r '(.disabled // .would_disable // []) | join(" ")' 2>/dev/null || true)
+        if [[ "$DRY_RUN" == true && -n "$DISABLED" ]]; then
+            warn "Would turn off, because they clash with Clavain: $DISABLED"
         fi
     elif [[ -n "$CLAVAIN_DIR" ]]; then
         warn "Modpack install script not found at $MODPACK"
+        COMPANIONS_WHY="their installer was not found"
         warn "Run /clavain:setup in Claude Code to install companion plugins"
-    else
+    elif [[ "$DRY_RUN" != true ]]; then
         warn "Clavain install directory not found in cache"
         warn "Run /clavain:setup in Claude Code to install companion plugins"
+        COMPANIONS_WHY="the Clavain files were not found"
     fi
 
     log ""
+    return 0
+}
 
-fi
-
-# Step 4: Beads init (conditional, skip in update mode)
-if [[ "$UPDATE_ONLY" != true ]] && [[ "$HAS_BD" == true ]] && git rev-parse --is-inside-work-tree &>/dev/null; then
-    log "  Initializing Beads in current project..."
-    if run bd init 2>/dev/null; then
-        [[ "$DRY_RUN" != true ]] && success "Beads initialized"
-    else
-        warn "Beads init returned non-zero (may already be initialized, continuing)"
-    fi
+if [[ "$HAS_CLAUDE" == true ]]; then
+    # "|| true" also turns off "set -e" inside: only the checks in there decide.
+    install_claude_plugins || true
 else
-    debug "Skipping bd init (update mode, bd not available, or not in a git repo)"
+    PLUGIN=skipped
+    PLUGIN_WHY="Claude Code was not found"
 fi
 
-# Step 5: Build intercore kernel (ic)
+# Step 4: Build intercore kernel (ic)
+HAD_KERNEL=false
+[[ -x "$IC_BIN" ]] && HAD_KERNEL=true
 log "  Building intercore kernel (ic)..."
 
 # Determine source directory
 IC_SRC=""
-if [[ -f "core/intercore/cmd/ic/main.go" ]]; then
-    IC_SRC="core/intercore"
-elif [[ -f "../core/intercore/cmd/ic/main.go" ]]; then
-    IC_SRC="../core/intercore"
+if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/core/intercore/cmd/ic/main.go" ]]; then
+    IC_SRC="$SCRIPT_DIR/core/intercore"
 fi
 
-if [[ -z "$IC_SRC" ]]; then
+if [[ -z "$IC_SRC" && "$DRY_RUN" == true ]]; then
+    log "  ${DIM}[DRY RUN] Would clone https://github.com/mistakeknot/intercore.git to a temporary folder${RESET}"
+    IC_SRC="<temporary folder>/intercore"
+elif [[ -z "$IC_SRC" ]]; then
     # Curl-pipe mode: clone intercore repo directly
     IC_TMPDIR=$(mktemp -d)
     trap 'rm -rf "$IC_TMPDIR"' EXIT
     log "    Cloning intercore source..."
-    if run git clone --depth=1 https://github.com/mistakeknot/intercore.git "$IC_TMPDIR/intercore" 2>/dev/null; then
+    if try git clone --depth=1 https://github.com/mistakeknot/intercore.git "$IC_TMPDIR/intercore"; then
         IC_SRC="$IC_TMPDIR/intercore"
     else
-        warn "Could not clone intercore source. Run '/clavain:setup' after cloning the repo to build ic."
-        IC_SRC=""
+        fail "Could not download the kernel source"
+        KERNEL_WHY="its source could not be downloaded"
     fi
 fi
 
 if [[ -n "$IC_SRC" ]]; then
-    # Ensure ~/.local/bin exists
     run mkdir -p "${HOME}/.local/bin"
 
-    if run go build -C "$IC_SRC" -mod=readonly -o "${HOME}/.local/bin/ic" ./cmd/ic; then
-        [[ "$DRY_RUN" != true ]] && success "ic built and installed to ~/.local/bin/ic"
-    else
+    if [[ "$DRY_RUN" == true ]]; then
+        run go build -C "$IC_SRC" -mod=readonly -o "$IC_BIN" ./cmd/ic
+    elif ! try go build -C "$IC_SRC" -mod=readonly -o "$IC_BIN" ./cmd/ic; then
         fail "ic build failed"
-        log "  Try manually: go build -C core/intercore -o ~/.local/bin/ic ./cmd/ic"
-        exit 1
-    fi
-
-    # Initialize ic database
-    if [[ "$DRY_RUN" != true ]]; then
-        if "${HOME}/.local/bin/ic" init 2>/dev/null; then
-            success "ic database initialized"
+        KERNEL_WHY="the build failed"
+    else
+        # Projects inside the home folder can share this database. Others need their
+        # own, which the next steps say.
+        # Never create one in the current directory: that is somebody's project.
+        if (cd "$HOME" && try "$IC_BIN" init); then
+            success "ic database ready in ~/.clavain"
         else
             warn "ic init returned non-zero (may already be initialized, continuing)"
         fi
 
-        if "${HOME}/.local/bin/ic" health >/dev/null 2>&1; then
-            success "ic health check passed"
+        # Installed means that the new program runs, not only that it was built.
+        if (cd "$HOME" && "$IC_BIN" health) >/dev/null 2>&1; then
+            KERNEL=installed
+            success "ic built, health check passed"
+        elif "$IC_BIN" version >/dev/null 2>&1; then
+            KERNEL=installed
+            KERNEL_WHY="its health check failed: run 'ic health' to see why"
+            warn "ic built and it runs, but its health check failed"
         else
-            warn "ic health check failed. Run 'ic health' to diagnose."
+            KERNEL_WHY="it was built but does not run"
+            fail "ic was built but does not run"
         fi
     fi
+fi
 
-    # Check if ~/.local/bin is on PATH
-    if ! echo "$PATH" | tr ':' '\n' | grep -qx "${HOME}/.local/bin"; then
-        warn "~/.local/bin is not on your PATH"
-        log "  Add to your shell config: ${BLUE}export PATH=\"\$HOME/.local/bin:\$PATH\"${RESET}"
-    fi
-else
-    warn "Skipping ic build (source not available)"
+# An older kernel may still be there after a failed download or build.
+if [[ "$DRY_RUN" != true && "$KERNEL" == failed ]] && "$IC_BIN" version >/dev/null 2>&1; then
+    KERNEL_WHY="$KERNEL_WHY; the copy from an earlier install still runs"
 fi
 
 # --- Zaka + Alwe (agent steering and observation) ---
@@ -551,10 +857,8 @@ fi
 for tool in Zaka Alwe; do
     lc=$(echo "$tool" | tr '[:upper:]' '[:lower:]')
     SRC=""
-    if [[ -f "os/$tool/cmd/$lc/main.go" ]]; then
-        SRC="os/$tool"
-    elif [[ -f "../os/$tool/cmd/$lc/main.go" ]]; then
-        SRC="../os/$tool"
+    if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/os/$tool/cmd/$lc/main.go" ]]; then
+        SRC="$SCRIPT_DIR/os/$tool"
     fi
 
     if [[ -z "$SRC" ]]; then
@@ -564,7 +868,7 @@ for tool in Zaka Alwe; do
 
     run mkdir -p "${HOME}/.local/bin"
     if run go build -C "$SRC" -mod=readonly -o "${HOME}/.local/bin/$lc" ./cmd/$lc; then
-        [[ "$DRY_RUN" != true ]] && success "$lc built and installed to ~/.local/bin/$lc"
+        [[ "$DRY_RUN" != true ]] && success "$lc built and installed to ~/.local/bin/$lc" || true
     else
         warn "$lc build failed — continuing (non-fatal). Try manually: go build -C $SRC -o ~/.local/bin/$lc ./cmd/$lc"
     fi
@@ -574,7 +878,7 @@ log ""
 
 # --- Codex CLI (optional) ---
 if command -v codex &>/dev/null; then
-    log "${BOLD}Codex CLI detected — installing Codex skills...${RESET}"
+    log "${BOLD}Codex CLI detected: Codex skills${RESET}"
 
     # Determine Clavain source for the interverse installer
     CODEX_SOURCE=""
@@ -582,97 +886,61 @@ if command -v codex &>/dev/null; then
         CODEX_SOURCE="$LOCAL_CLAVAIN_SOURCE"
     elif [[ -n "${CLAVAIN_DIR:-}" ]] && [[ -f "$CLAVAIN_DIR/scripts/install-codex-interverse.sh" ]]; then
         CODEX_SOURCE="$CLAVAIN_DIR"
-    fi
-
-    if [[ -z "$CODEX_SOURCE" ]] && command -v git &>/dev/null; then
+    elif command -v git &>/dev/null; then
         # Curl-pipe mode: clone Clavain for Codex skill install
-        CODEX_CLONE_DIR="${HOME}/.codex/clavain"
-        if [[ -d "$CODEX_CLONE_DIR/.git" ]]; then
-            log "  Updating Clavain checkout at $CODEX_CLONE_DIR"
-            git -C "$CODEX_CLONE_DIR" pull --ff-only 2>/dev/null || true
-        else
-            log "  Cloning Clavain for Codex skills..."
-            git clone https://github.com/mistakeknot/Clavain.git "$CODEX_CLONE_DIR" 2>/dev/null || true
-        fi
-        if [[ -f "$CODEX_CLONE_DIR/scripts/install-codex-interverse.sh" ]]; then
-            CODEX_SOURCE="$CODEX_CLONE_DIR"
+        fetch_checkout https://github.com/mistakeknot/Clavain.git "${HOME}/.codex/clavain"
+        if [[ -f "${HOME}/.codex/clavain/scripts/install-codex-interverse.sh" ]]; then
+            CODEX_SOURCE="${HOME}/.codex/clavain"
         fi
     fi
 
-    if [[ -n "$CODEX_SOURCE" ]]; then
-        if [[ "$DRY_RUN" == true ]]; then
-            log "  ${DIM}[DRY RUN] Would install Codex skills via install-codex-interverse.sh${RESET}"
-        else
-            if bash "$CODEX_SOURCE/scripts/install-codex-interverse.sh" install --source "$CODEX_SOURCE" 2>&1; then
-                success "Codex skills installed (Clavain + companions)"
-                if bash "$CODEX_SOURCE/scripts/install-codex-interverse.sh" doctor --source "$CODEX_SOURCE" >/tmp/sylveste-codex-doctor.out 2>/tmp/sylveste-codex-doctor.err; then
-                    success "Codex doctor passed"
-                else
-                    warn "Codex doctor reported issues after install"
-                    if [[ "$VERBOSE" == true ]]; then
-                        log "  --- doctor stdout ---"
-                        sed 's/^/  /' /tmp/sylveste-codex-doctor.out || true
-                        log "  --- doctor stderr ---"
-                        sed 's/^/  /' /tmp/sylveste-codex-doctor.err || true
-                    fi
-                    fail "Sylveste install finished with Codex follow-up errors"
-                    log "  Re-run manually: ${BLUE}bash \"$CODEX_SOURCE/scripts/install-codex-interverse.sh\" doctor --source \"$CODEX_SOURCE\"${RESET}"
-                    rm -f /tmp/sylveste-codex-doctor.out /tmp/sylveste-codex-doctor.err
-                    exit 1
-                fi
-                rm -f /tmp/sylveste-codex-doctor.out /tmp/sylveste-codex-doctor.err
-            else
-                fail "Codex skill install failed"
-                log "  Re-run manually: ${BLUE}bash \"$CODEX_SOURCE/scripts/install-codex-interverse.sh\" install --source \"$CODEX_SOURCE\"${RESET}"
-                exit 1
-            fi
-        fi
+    if [[ "$DRY_RUN" == true ]]; then
+        log "  ${DIM}[DRY RUN] Would install Codex skills via install-codex-interverse.sh${RESET}"
+    elif [[ -z "$CODEX_SOURCE" ]]; then
+        CODEX=failed CODEX_WHY="their installer could not be downloaded"
+        fail "Codex skill installer not found"
+    elif ! bash "$CODEX_SOURCE/scripts/install-codex-interverse.sh" install --source "$CODEX_SOURCE" 2>&1; then
+        CODEX=failed CODEX_WHY="their installer failed"
+        fail "Codex skill install failed"
+        log "  Re-run manually: ${BLUE}bash \"$CODEX_SOURCE/scripts/install-codex-interverse.sh\" install --source \"$CODEX_SOURCE\"${RESET}"
+    elif ! try bash "$CODEX_SOURCE/scripts/install-codex-interverse.sh" doctor --source "$CODEX_SOURCE"; then
+        CODEX=failed CODEX_WHY="they were installed, but their check found problems"
+        fail "Codex doctor reported issues after install"
+        log "  Re-run manually: ${BLUE}bash \"$CODEX_SOURCE/scripts/install-codex-interverse.sh\" doctor --source \"$CODEX_SOURCE\"${RESET}"
     else
-        warn "Codex interverse installer not found — run manually after cloning:"
-        log "  ${BLUE}bash os/clavain/scripts/install-codex-interverse.sh install${RESET}"
+        CODEX=installed
+        success "Codex skills installed (Clavain + companions), doctor passed"
     fi
     log ""
 else
     debug "Codex CLI not found, skipping Codex skill setup"
 fi
 
-
 # --- Gemini CLI (optional) ---
 if command -v gemini &>/dev/null; then
-    log "${BOLD}Gemini CLI detected — installing Gemini skills...${RESET}"
+    log "${BOLD}Gemini CLI detected: Gemini skills${RESET}"
     GEMINI_SOURCE=""
-    
-    if [[ -f "scripts/install-gemini-interverse.sh" ]]; then
-        GEMINI_SOURCE="."
+
+    if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/scripts/install-gemini-interverse.sh" ]]; then
+        GEMINI_SOURCE="$SCRIPT_DIR"
     elif command -v git &>/dev/null; then
-        GEMINI_CLONE_DIR="${HOME}/.local/share/Sylveste"
-        if [[ -d "$GEMINI_CLONE_DIR/.git" ]]; then
-            log "  Updating Sylveste checkout at $GEMINI_CLONE_DIR"
-            git -C "$GEMINI_CLONE_DIR" pull --ff-only 2>/dev/null || true
-            git -C "$GEMINI_CLONE_DIR" submodule update --init --recursive 2>/dev/null || true
-        else
-            log "  Cloning Sylveste for Gemini skills..."
-            git clone --recursive https://github.com/mistakeknot/Sylveste.git "$GEMINI_CLONE_DIR" 2>/dev/null || true
+        fetch_checkout https://github.com/mistakeknot/Sylveste.git "${HOME}/.local/share/Sylveste"
+        if [[ -f "${HOME}/.local/share/Sylveste/scripts/install-gemini-interverse.sh" ]]; then
+            GEMINI_SOURCE="${HOME}/.local/share/Sylveste"
         fi
-        if [[ -f "$GEMINI_CLONE_DIR/scripts/install-gemini-interverse.sh" ]]; then
-            GEMINI_SOURCE="$GEMINI_CLONE_DIR"
-        fi
-    else
-        warn "git not found. Cannot clone Sylveste for Gemini skills."
     fi
-    
-    if [[ -n "$GEMINI_SOURCE" ]]; then
-        if [[ "$DRY_RUN" == true ]]; then
-            log "  ${DIM}[DRY RUN] Would install Gemini skills via install-gemini-interverse.sh${RESET}"
-        else
-            if bash "$GEMINI_SOURCE/scripts/install-gemini-interverse.sh" install >/dev/null 2>&1; then
-                success "Gemini skills generated and linked globally"
-            else
-                warn "Gemini skill install had errors"
-            fi
-        fi
+
+    if [[ "$DRY_RUN" == true ]]; then
+        log "  ${DIM}[DRY RUN] Would install Gemini skills via install-gemini-interverse.sh${RESET}"
+    elif [[ -z "$GEMINI_SOURCE" ]]; then
+        GEMINI=failed GEMINI_WHY="their installer could not be downloaded"
+        warn "Gemini skill installer not found"
+    elif try bash "$GEMINI_SOURCE/scripts/install-gemini-interverse.sh" install; then
+        GEMINI=installed
+        success "Gemini skills generated and linked globally"
     else
-        warn "Gemini installer not found. Run manually."
+        GEMINI=failed GEMINI_WHY="their installer failed"
+        warn "Gemini skill install had errors"
     fi
     log ""
 else
@@ -681,126 +949,125 @@ fi
 
 # --- Kimi Code CLI (optional) ---
 if command -v kimi &>/dev/null; then
-    log "${BOLD}Kimi Code CLI detected — installing Kimi integration...${RESET}"
+    log "${BOLD}Kimi Code CLI detected: Kimi integration${RESET}"
     KIMI_SOURCE=""
 
-    if [[ -f "os/Clavain/scripts/install-kimi.sh" ]]; then
-        KIMI_SOURCE="$(cd "os/Clavain" && pwd)"
-    elif [[ -f "$SCRIPT_DIR/os/Clavain/scripts/install-kimi.sh" ]]; then
+    if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/os/Clavain/scripts/install-kimi.sh" ]]; then
         KIMI_SOURCE="$SCRIPT_DIR/os/Clavain"
     elif command -v git &>/dev/null; then
         # Curl-pipe mode: clone Sylveste for the Kimi installer
-        KIMI_CLONE_DIR="${HOME}/.local/share/Sylveste"
-        if [[ -d "$KIMI_CLONE_DIR/.git" ]]; then
-            log "  Updating Sylveste checkout at $KIMI_CLONE_DIR"
-            git -C "$KIMI_CLONE_DIR" pull --ff-only 2>/dev/null || true
-            git -C "$KIMI_CLONE_DIR" submodule update --init --recursive 2>/dev/null || true
-        else
-            log "  Cloning Sylveste for Kimi integration..."
-            git clone --recursive https://github.com/mistakeknot/Sylveste.git "$KIMI_CLONE_DIR" 2>/dev/null || true
-        fi
-        if [[ -f "$KIMI_CLONE_DIR/os/Clavain/scripts/install-kimi.sh" ]]; then
-            KIMI_SOURCE="$KIMI_CLONE_DIR/os/Clavain"
+        fetch_checkout https://github.com/mistakeknot/Sylveste.git "${HOME}/.local/share/Sylveste"
+        if [[ -f "${HOME}/.local/share/Sylveste/os/Clavain/scripts/install-kimi.sh" ]]; then
+            KIMI_SOURCE="${HOME}/.local/share/Sylveste/os/Clavain"
         fi
     fi
 
-    if [[ -n "$KIMI_SOURCE" ]]; then
-        if [[ "$DRY_RUN" == true ]]; then
-            log "  ${DIM}[DRY RUN] Would install Kimi integration via install-kimi.sh${RESET}"
-        else
-            if bash "$KIMI_SOURCE/scripts/install-kimi.sh" install --source "$KIMI_SOURCE" 2>&1; then
-                success "Kimi integration installed (skills, MCP, hooks)"
-                if bash "$KIMI_SOURCE/scripts/install-kimi.sh" doctor --source "$KIMI_SOURCE" >/tmp/sylveste-kimi-doctor.out 2>/tmp/sylveste-kimi-doctor.err; then
-                    success "Kimi doctor passed"
-                else
-                    warn "Kimi doctor reported issues after install"
-                    if [[ "$VERBOSE" == true ]]; then
-                        log "  --- doctor stdout ---"
-                        sed 's/^/  /' /tmp/sylveste-kimi-doctor.out || true
-                        log "  --- doctor stderr ---"
-                        sed 's/^/  /' /tmp/sylveste-kimi-doctor.err || true
-                    fi
-                    log "  Re-run manually: ${BLUE}bash \"$KIMI_SOURCE/scripts/install-kimi.sh\" doctor --source \"$KIMI_SOURCE\"${RESET}"
-                fi
-                rm -f /tmp/sylveste-kimi-doctor.out /tmp/sylveste-kimi-doctor.err
-            else
-                warn "Kimi integration install failed"
-                log "  Re-run manually: ${BLUE}bash \"$KIMI_SOURCE/scripts/install-kimi.sh\" install --source \"$KIMI_SOURCE\"${RESET}"
-            fi
-        fi
+    if [[ "$DRY_RUN" == true ]]; then
+        log "  ${DIM}[DRY RUN] Would install Kimi integration via install-kimi.sh${RESET}"
+    elif [[ -z "$KIMI_SOURCE" ]]; then
+        KIMI=failed KIMI_WHY="its installer could not be downloaded"
+        warn "Kimi installer not found"
+    elif ! bash "$KIMI_SOURCE/scripts/install-kimi.sh" install --source "$KIMI_SOURCE" 2>&1; then
+        KIMI=failed KIMI_WHY="its installer failed"
+        warn "Kimi integration install failed"
+        log "  Re-run manually: ${BLUE}bash \"$KIMI_SOURCE/scripts/install-kimi.sh\" install --source \"$KIMI_SOURCE\"${RESET}"
+    elif ! try bash "$KIMI_SOURCE/scripts/install-kimi.sh" doctor --source "$KIMI_SOURCE"; then
+        KIMI=failed KIMI_WHY="it was installed, but its check found problems"
+        warn "Kimi doctor reported issues after install"
+        log "  Re-run manually: ${BLUE}bash \"$KIMI_SOURCE/scripts/install-kimi.sh\" doctor --source \"$KIMI_SOURCE\"${RESET}"
     else
-        warn "Kimi installer not found — run manually after cloning:"
-        log "  ${BLUE}bash os/Clavain/scripts/install-kimi.sh install${RESET}"
+        KIMI=installed
+        success "Kimi integration installed (skills, MCP, hooks), doctor passed"
     fi
     log ""
 else
     debug "Kimi Code CLI not found, skipping Kimi setup"
 fi
 
-# --- Verification ---
-log "${BOLD}Verifying installation...${RESET}"
-
+# --- Result ---
 if [[ "$DRY_RUN" == true ]]; then
-    log "  ${DIM}[DRY RUN] Would verify Clavain installation via 'claude plugin list'${RESET}"
+    log "${BOLD}This was a preview. Nothing was changed.${RESET}"
     log ""
-    success "Dry run complete, no changes made"
-elif [[ "$HAS_CLAUDE" == false ]]; then
-    warn "Claude CLI not installed — Clavain plugin not installed (ic kernel installed successfully)"
-    log "  Install Claude Code first, then re-run this installer to add the plugin."
-elif claude plugin list 2>/dev/null | grep -q "clavain"; then
-    success "Clavain installed and loaded!"
-elif [[ -d "${CACHE_DIR}/interagency-marketplace/clavain" ]]; then
-    warn "Clavain files found in cache but not in 'claude plugin list'. May need session restart."
-else
-    fail "Installation may have failed. Run 'claude plugin list' to check."
-    exit 1
+    exit 0
 fi
 
-# Verify ic
-if command -v ic &>/dev/null; then
-    if ic health >/dev/null 2>&1; then
-        success "ic kernel healthy"
-    else
-        warn "ic found but health check failed"
-    fi
-elif [[ -x "${HOME}/.local/bin/ic" ]]; then
-    warn "ic built but not on PATH. Add ~/.local/bin to PATH."
+# One line per part: its name, how it ended and why.
+report() {
+    local name="$1" state="$2" why="$3"
+    case "$state" in
+        installed) success "$name: installed${why:+, but $why}" ;;
+        present)   success "$name: already there${why:+, but $why}" ;;
+        skipped)   warn "$name: not installed${why:+, because $why}" ;;
+        *)         fail "$name: failed${why:+, $why}" ;;
+    esac
+}
+
+log "${BOLD}Result${RESET}"
+report "Kernel (ic)" "$KERNEL" "$KERNEL_WHY"
+report "Clavain plugin" "$PLUGIN" "$PLUGIN_WHY"
+[[ -z "$COMPANIONS_WHY" ]] || warn "Companion plugins: incomplete, $COMPANIONS_WHY"
+[[ -z "$DISABLED" ]] || warn "Turned off, because they clash with Clavain: $DISABLED"
+[[ "$CODEX" == skipped ]] || report "Codex skills" "$CODEX" "$CODEX_WHY"
+[[ "$GEMINI" == skipped ]] || report "Gemini skills" "$GEMINI" "$GEMINI_WHY"
+[[ "$KIMI" == skipped ]] || report "Kimi integration" "$KIMI" "$KIMI_WHY"
+log ""
+
+STATUS=0
+if [[ "$KERNEL" == failed || "$PLUGIN" == failed || "$CODEX" == failed ]]; then
+    STATUS=1
+fi
+if [[ "$STATUS" == 0 && "$PLUGIN" == skipped ]]; then
+    log "${YELLOW}Installed without the Clavain plugin, which needs Claude Code.${RESET}"
+elif [[ "$STATUS" == 0 && ( -n "$COMPANIONS_WHY" || "$PLUGIN_OFF" == true || "$GEMINI $KIMI" == *failed* ) ]]; then
+    log "${GREEN}✓ Sylveste is installed,${RESET} except for the parts marked above."
+elif [[ "$STATUS" == 0 ]]; then
+    log "${GREEN}✓ Sylveste is installed.${RESET}"
+elif [[ "$KERNEL $PLUGIN $CODEX $GEMINI $KIMI" == *installed* || "$PLUGIN" == present ]]; then
+    log "${RED}✗ Sylveste is only partly installed.${RESET}"
 else
-    warn "ic not found, kernel features will be unavailable"
+    log "${RED}✗ Sylveste was not installed.${RESET}"
 fi
 
 # --- Next steps ---
 log ""
-log "${GREEN}✓ Sylveste installed successfully!${RESET}"
-log ""
 log "${BOLD}Next steps:${RESET}"
-log "  1. Ensure ~/.local/bin is on PATH:  ${BLUE}export PATH=\"\$HOME/.local/bin:\$PATH\"${RESET}"
-log "  2. Open Claude Code in any project:  ${BLUE}claude${RESET}"
-log "  3. Install companion plugins:        ${BLUE}/clavain:setup${RESET}"
-log "  4. Start working:                    ${BLUE}/clavain:route${RESET}"
-if command -v codex &>/dev/null; then
-    log ""
-    log "${BOLD}Codex CLI:${RESET}"
-    log "  Skills installed to ~/.agents/skills/ — restart Codex to load them."
-    log "  Runbook: ${BLUE}https://github.com/mistakeknot/Sylveste/blob/main/docs/guide-codex-setup.md${RESET}"
+if [[ "$KERNEL" == failed ]]; then
+    log "  - Kernel: fix the error shown above, then run this installer again."
+elif [[ ":$PATH:" != *":${HOME}/.local/bin:"* ]]; then
+    log "  - Put ~/.local/bin on your PATH:  ${BLUE}export PATH=\"\$HOME/.local/bin:\$PATH\"${RESET}"
 fi
-if command -v gemini &>/dev/null; then
-    log ""
-    log "${BOLD}Gemini CLI:${RESET}"
-    log "  Skills generated and linked to ~/.gemini/generated-skills/ globally."
-    log "  Runbook: ${BLUE}https://github.com/mistakeknot/Sylveste/blob/main/docs/guide-gemini-setup.md${RESET}"
+case "$PLUGIN" in
+    skipped) log "  - Clavain: install Claude Code (${BLUE}https://claude.ai/download${RESET}), then run this installer again." ;;
+    failed)  log "  - Clavain: fix the error shown above, then run this installer again." ;;
+    *)
+        [[ "$PLUGIN_OFF" == false ]] ||
+            log "  - Turn Clavain on:                  ${BLUE}claude plugin enable clavain@interagency-marketplace${RESET}"
+        log "  - Open Claude Code in any project:  ${BLUE}claude${RESET}"
+        log "  - Finish the companion plugins:     ${BLUE}/clavain:setup${RESET}"
+        log "  - Start working:                    ${BLUE}/clavain:route${RESET}"
+        ;;
+esac
+if [[ "$KERNEL" == installed ]]; then
+    log "  - Projects outside your home folder: run ${BLUE}ic init${RESET} in each, to create its kernel database."
 fi
-if command -v kimi &>/dev/null; then
-    log ""
-    log "${BOLD}Kimi Code CLI:${RESET}"
-    log "  Skills linked at ~/.agents/skills/clavain; MCP/hooks in ~/.kimi-code/ — restart Kimi to load them."
-    log "  Doctor: ${BLUE}bash os/Clavain/scripts/install-kimi.sh doctor${RESET}"
+if [[ "$HAD_KERNEL" == true && "$KERNEL" == installed ]]; then
+    log "  - Projects with their own .clavain folder: run ${BLUE}ic init${RESET} there to update it."
 fi
+[[ -z "$DISABLED" ]] || log "  - To turn a plugin back on:         ${BLUE}claude plugin enable <name>${RESET}"
+GUIDES="https://github.com/mistakeknot/Sylveste/blob/main/docs"
+case "$CODEX" in
+    installed) log "  - Codex: restart it to load the skills.  ${BLUE}${GUIDES}/guide-codex-setup.md${RESET}" ;;
+    failed)    log "  - Codex: see ${BLUE}${GUIDES}/guide-codex-setup.md${RESET}" ;;
+esac
+case "$GEMINI" in
+    installed|failed) log "  - Gemini: see ${BLUE}${GUIDES}/guide-gemini-setup.md${RESET}" ;;
+esac
+case "$KIMI" in
+    installed) log "  - Kimi: restart it to load the skills." ;;
+    failed)    log "  - Kimi: see ${BLUE}${GUIDES}/guide-kimi-host.md${RESET}" ;;
+esac
+log "  - Guide: ${BLUE}${GUIDES}/guide-full-setup.md${RESET}"
 log ""
-log "${BOLD}Guides:${RESET}"
-log "  Power user:   ${BLUE}https://github.com/mistakeknot/Sylveste/blob/main/docs/guide-power-user.md${RESET}"
-log "  Full setup:   ${BLUE}https://github.com/mistakeknot/Sylveste/blob/main/docs/guide-full-setup.md${RESET}"
-log "  Codex setup:  ${BLUE}https://github.com/mistakeknot/Sylveste/blob/main/docs/guide-codex-setup.md${RESET}"
-log "  Gemini setup: ${BLUE}https://github.com/mistakeknot/Sylveste/blob/main/docs/guide-gemini-setup.md${RESET}"
-log "  Contributing: ${BLUE}https://github.com/mistakeknot/Sylveste/blob/main/docs/guide-contributing.md${RESET}"
-log ""
+exit "$STATUS"
+
+}

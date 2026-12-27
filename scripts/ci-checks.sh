@@ -15,6 +15,10 @@ python3 -m pytest --version
 # Asset-directory resolution tests
 python3 -m pytest tests/test_gen_kimi_manifests.py -q
 
+# Installer: works when piped from curl, and reports what really happened
+bash -n install.sh
+python3 -m pytest tests/test_installer.py -q
+
 # Autonomy position rendering tests
 python3 -m pytest tests/test_gen_autonomy_position.py -q
 
