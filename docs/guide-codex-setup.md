@@ -51,7 +51,7 @@ The installer adds only Clavain to Codex. You can add a companion, such as `inte
 codex plugin add interdoc@interagency-marketplace
 ```
 
-Most were made for Claude Code, so some do less in Codex. Don't add `interflux`, `interkasten`, `interlab`, `pollard` or `tool-time` to Codex for now: their hooks aren't ready for it.
+Most were made for Claude Code, so some do less in Codex.
 
 ## Update
 
