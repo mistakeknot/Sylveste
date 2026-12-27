@@ -697,16 +697,42 @@ def test_plugin_that_is_turned_off_in_codex_stays_off(box):
     assert f"codex plugin add {CLAVAIN}" in out and "except for the parts marked above" in out
 
 
-@pytest.mark.parametrize("target", [None, "/gone/skills"])
-def test_older_codex_setup_stays_and_gets_no_second_copy(box, target):
+OLDER = (".agents/skills/clavain", ".codex/skills/clavain")
+
+
+@pytest.mark.parametrize("where", OLDER)
+@pytest.mark.parametrize("link", [True, False])
+def test_older_codex_setup_stays_and_gets_no_second_copy(box, where, link):
     has_codex(box)
-    path = box.home / ".agents/skills/clavain"
-    path.parent.mkdir(parents=True)
-    path.symlink_to(target) if target else path.mkdir()
+    path = box.home / where
+    skills = box.home / "code/x/skills" if link else path
+    (skills / "sprint").mkdir(parents=True)
+    (skills / "sprint/SKILL.md").touch()
+    if link:
+        path.parent.mkdir(parents=True)
+        path.symlink_to(skills)
     for args in ([], ["--dry-run"]):
         code, out = box.run(*args)
         assert code == 0, out
-        assert "codex plugin" not in box.calls() and "links in ~/.agents/skills, which stay as they are" in out
+        assert "codex plugin" not in box.calls() and f"from an older version, in {path}, which stays as it is" in out
+
+
+@pytest.mark.parametrize("where", OLDER)
+@pytest.mark.parametrize("link", [True, False])
+def test_older_codex_setup_without_skills_is_not_called_installed(box, where, link):
+    """For example a link into a download that is gone. It stays, but Codex has nothing."""
+    has_codex(box)
+    (box.bin / "claude").unlink()
+    path = box.home / where
+    path.parent.mkdir(parents=True)
+    path.symlink_to("/gone/skills") if link else path.mkdir()
+    code, out = box.run()
+    assert code == 1, out
+    assert f"Clavain plugin for Codex: failed, there are no skills in {path}" in out
+    assert "already there" not in out and "Sylveste is installed" not in out
+    assert "codex plugin" not in box.calls() and path.is_symlink() == link
+    code, out = box.run("--dry-run")
+    assert f"there are no skills in {path}" in out
 
 
 @pytest.mark.parametrize(
@@ -806,7 +832,7 @@ def test_folder_with_our_name_and_without_our_mark_is_not_called_ours(box):
     script.write_text("mine")
     code, out = uninstall(box)
     assert code == 0, out
-    assert "sylveste-installer" not in out and "We found nothing else." in out
+    assert "sylveste-installer" not in out and "We found nothing else in the places where we look." in out
 
 
 PROMPTS = {"clavain-plan": "Codex prompt wrapper generated from Clavain", "interflux:x": "Interverse prompt wrapper generated from companion"}
@@ -848,6 +874,38 @@ def test_commands_that_uninstall_prints_remove_all_of_ours_and_nothing_else(box)
     assert all((home / name).read_text() == text for name, text in kept.items())
 
 
+@pytest.mark.parametrize("name, hook", [("os/Clavain", "old-hook.sh"), ("code/cl", "codex-session-refresh.sh")])
+def test_older_codex_setup_from_an_own_checkout_is_named(box, name, hook):
+    """Earlier versions could use any copy of our repository. The copy itself isn't named."""
+    repo = box.home / name
+    (repo / ".git").mkdir(parents=True)
+    (repo / ".git/config").write_text('[remote "origin"]\n\turl = git@github.com:mistakeknot/Clavain.git\n')
+    (repo / "skills/x").mkdir(parents=True)
+    skills = box.home / ".agents/skills"
+    skills.mkdir(parents=True)
+    (box.home / ".codex/skills").mkdir(parents=True)
+    for path, target in (("clavain", repo / "skills"), ("x", f"../../{name}/skills/x"), ("mine", box.home), ("gone", "/gone/x")):
+        (skills / path).symlink_to(target)
+    (box.home / ".codex/skills/clavain").symlink_to("/gone/skills")
+    (box.home / ".codex/hooks.json").write_text(f'{{"command": "bash {repo}/scripts/{hook}"}}')
+    code, out = uninstall(box)
+    assert code == 0, out
+    removed = [line.strip() for line in out.splitlines() if line.startswith("      rm")]
+    assert removed == [f"rm {box.home}/.codex/skills/clavain", f"rm {skills}/clavain", f"rm {skills}/x"]
+    assert f": {box.home}/.codex/hooks.json\n" in out and "nothing else" not in out
+    assert repo.is_dir() and (skills / "clavain").is_symlink()
+
+
+@pytest.mark.parametrize("codex", ["own", ".codex"])
+def test_uninstall_names_backups_in_both_places_once(box, codex):
+    places = {box.home / ".codex", box.home / codex}
+    for folder in places:
+        (folder / ".clavain-backups").mkdir(parents=True)
+    _, out = uninstall(box, CODEX_HOME=str(box.home / codex))
+    for folder in places:
+        assert out.count(f": {folder}/.clavain-backups\n") == 1, out
+
+
 def test_uninstall_names_settings_that_mention_us(box):
     for name in (".codex/config.toml", ".codex/AGENTS.md", ".kimi-code/config.toml", ".kimi-code/AGENTS.md"):
         path = box.home / name
@@ -869,7 +927,7 @@ def test_uninstall_names_settings_that_mention_us(box):
 def test_uninstall_with_nothing_left_says_so(box):
     code, out = uninstall(box)
     assert code == 0, out
-    assert "We found nothing else." in out
+    assert "We found nothing else in the places where we look." in out
 
 
 @pytest.mark.parametrize("piped", [True, False])
@@ -899,7 +957,7 @@ def test_uninstall_with_nothing_left_says_so_in_a_terminal(box, piped):
     os.close(ours)
     assert done.returncode == 0, out
     assert "What may be left" in out
-    assert "We found nothing else." in out
+    assert "We found nothing else in the places where we look." in out
 
 
 def test_script_uses_no_name_that_bash_sets_itself():
@@ -966,6 +1024,32 @@ def test_uninstall_finds_a_plugin_whose_marketplace_is_gone_from_codex(box):
     assert code == 0, out
     assert f"codex plugin remove interflux@{OURS}\n" in box.calls() and "remove clavain" not in box.calls()
     assert "None of our plugins are left in Codex" in out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f'  [plugins."{CLAVAIN}"]\n  enabled = true\n',
+        f'[ plugins . "{CLAVAIN}" ]\nenabled = true\n',
+        f"[plugins.'{CLAVAIN}']\nenabled = true\n",
+        f'[plugins]\n"{CLAVAIN}" = {{ enabled = true }}\n',
+        f'plugins."{CLAVAIN}".enabled = true\n',
+        f'plugins = {{ "{CLAVAIN}" = {{ enabled = true }} }}\n',
+    ],
+)
+def test_uninstall_finds_a_plugin_however_the_settings_are_written(box, text):
+    has_codex(box)
+    path = box.home / ".codex/config.toml"
+    path.parent.mkdir()
+    path.write_text(text + f'# "interflux@{OURS}"\n')
+    code, out = uninstall(box)
+    # The stand-in for Codex doesn't remove all of these, and then we must say so.
+    assert f"codex plugin remove {CLAVAIN}\n" in box.calls() and "codex plugin remove interflux" not in box.calls()
+    assert (code == 1 and f"Still in Codex: {CLAVAIN}\n" in out) if CLAVAIN in path.read_text() else "None of our plugins" in out
+    path.write_text(text)
+    (box.bin / "codex").unlink()
+    code, out = uninstall(box)
+    assert code == 1 and "Our plugins stay: the codex command that removes them wasn't found" in out, out
 
 
 @pytest.mark.parametrize("old", [True, False])

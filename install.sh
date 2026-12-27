@@ -173,6 +173,20 @@ clavain_plugin() {
     find "$CACHE_DIR/clavain" -name agent-rig.json -exec dirname {} \; 2>/dev/null | sort -V | tail -1 || true
 }
 
+# True when folder $1 is a download of one of our repositories.
+is_our_repo() {
+    grep -q 'github\.com[:/]mistakeknot/' "$1/.git/config" 2>/dev/null
+}
+
+# Print the download of ours that link $1 leads into, or nothing.
+repo_of_link() {
+    local folder
+    folder=$(readlink "$1" 2>/dev/null) || return 0
+    [[ "$folder" == /* ]] || folder="${1%/*}/$folder"
+    while [[ -n "$folder" ]] && ! is_our_repo "$folder"; do folder="${folder%/*}"; done
+    printf '%s\n' "$folder"
+}
+
 # Print a command that removes what "find" finds with these arguments.
 removal() {
     printf 'find -H'
@@ -221,7 +235,9 @@ if [[ "$UNINSTALL" == true ]]; then
     log ""
 
     PROBLEMS=false
-    CODEX_NAMES="^\[plugins\..*@$MARKET"
+    # Our plugins in Codex's settings, in any way of writing TOML. A hook that was approved has
+    # "name@market:hook", so the closing quote tells them apart.
+    CODEX_NAMES="^[^#]*@${MARKET}[\"']"
     # True when file $1 has no line with pattern $2. False when we can't read the file.
     is_without() {
         local status=0
@@ -236,7 +252,7 @@ if [[ "$UNINSTALL" == true ]]; then
             listed=$(claude plugin list < /dev/null 2>/dev/null) || return 1
         elif listed=$(codex plugin list -m "$MARKET" --json < /dev/null 2>/dev/null); then
             # The list leaves out plugins whose marketplace is gone. Codex's settings still name them.
-            listed+=$'\n'$(grep "$CODEX_NAMES" "$CODEX_DIR/config.toml" 2>/dev/null || true)
+            listed+=$'\n'$(grep "$CODEX_NAMES" "$CODEX_DIR/config.toml" 2>/dev/null | grep -Eo "[[:alnum:]._-]+@${MARKET}[\"']" || true)
         else
             # An older Codex has no plugins, and so no list.
             is_without "$CODEX_DIR/config.toml" "$CODEX_NAMES"
@@ -286,7 +302,7 @@ if [[ "$UNINSTALL" == true ]]; then
                 log "  Our marketplace stays, as you asked."
             elif listed=$("$program" plugin marketplace list < /dev/null 2>/dev/null); then
                 [[ "$listed" != *"$MARKET"* ]] || plugins+=" the marketplace $MARKET"
-            elif [[ "$program" == claude ]] || ! is_without "$CODEX_DIR/config.toml" "^\[marketplaces\..*$MARKET"; then
+            elif [[ "$program" == claude ]] || ! is_without "$CODEX_DIR/config.toml" "^[^#@]*$MARKET"; then
                 plugins+=" ('$program plugin marketplace list' failed)"
             fi
             if [[ -n "$plugins" ]]; then
@@ -330,12 +346,20 @@ if [[ "$UNINSTALL" == true ]]; then
         left "$CODEX_DIR/prompts" "Codex prompts that an older version wrote, with your changes if you made any. Your own prompts stay" "$(removal "${prompts[@]}")"
     fi
     for path in "${HOME}/.codex"/*; do
-        grep -q 'github\.com[:/]mistakeknot/' "$path/.git/config" 2>/dev/null || continue
+        is_our_repo "$path" || continue
         printf -v quoted '%q' "$path"
         commands=("rm -rf $quoted")
         links=("${HOME}/.agents/skills" -maxdepth 1 -type l -lname "$path/*")
         [[ -z "$(find -H "${links[@]}" 2>/dev/null)" ]] || commands=("$(removal "${links[@]}")" "${commands[0]}")
         left "$path" "Folder of an older version, if you didn't make it yourself, and the Codex skills that are links into it" "${commands[@]}"
+    done
+    # Links into our repositories elsewhere, and what keeps the installer from adding the plugin.
+    for path in "$CODEX_DIR/skills/clavain" "${HOME}/.agents/skills"/*; do
+        folder=$(repo_of_link "$path")
+        [[ "${path##*/}" == clavain || -n "$folder" ]] || continue
+        # The entry above for that folder also removes these.
+        [[ "$path" == "$CODEX_DIR"/* || "${folder%/*}" != "${HOME}/.codex" ]] || continue
+        left "$path" "Codex skills of an older version, if you didn't put them there yourself"
     done
     if [[ -f "$MARK" ]]; then
         script="$OWN/sylveste/scripts/install-gemini-interverse.sh"
@@ -351,9 +375,11 @@ if [[ "$UNINSTALL" == true ]]; then
         ! grep -q 'BEGIN CLAVAIN' "$path" 2>/dev/null ||
             left "$path" "Settings, in the parts between BEGIN CLAVAIN and END CLAVAIN" "Edit the file"
     done
-    ! grep -q '/clavain/' "$CODEX_DIR/hooks.json" 2>/dev/null ||
-        left "$CODEX_DIR/hooks.json" "Settings, in the entries with /clavain/ in them" "Edit the file"
-    ! grep -q "^\[hooks\.state\..*@$MARKET" "$CODEX_DIR/config.toml" 2>/dev/null ||
+    # The download that these run from can have any name.
+    CODEX_HOOKS="clavain|codex-session-refresh.sh|remontoire-attention.sh|context-gateway.sh"
+    ! grep -qiE "$CODEX_HOOKS" "$CODEX_DIR/hooks.json" 2>/dev/null ||
+        left "$CODEX_DIR/hooks.json" "Settings, in the entries that name any of these, in capitals or not: ${CODEX_HOOKS//|/, }" "Edit the file"
+    ! grep -q "^[^#]*@$MARKET:" "$CODEX_DIR/config.toml" 2>/dev/null ||
         left "$CODEX_DIR/config.toml" "Which of our hooks you approved, in the parts [hooks.state…] with @$MARKET" "Edit the file"
     for path in ic clavain-cli zaka alwe; do
         left "$BIN/$path" "Program, or a link to one"
@@ -365,8 +391,10 @@ if [[ "$UNINSTALL" == true ]]; then
     for path in "${HOME}/.clavain/intercore.db"*; do
         left "$path" "Kernel database, with the runs of your projects"
     done
-    left "$CODEX_DIR/.clavain-backups" "Files of yours that an older version moved away"
-    [[ "$FOUND" -gt 0 ]] || log "  We found nothing else."
+    left "${HOME}/.codex/.clavain-backups" "Files of yours that an older version moved away"
+    [[ "$CODEX_DIR" == "${HOME}/.codex" ]] ||
+        left "$CODEX_DIR/.clavain-backups" "Files of yours that an older version moved away"
+    [[ "$FOUND" -gt 0 ]] || log "  We found nothing else in the places where we look."
     log ""
 
     if [[ "$DRY_RUN" == true ]]; then
@@ -690,12 +718,18 @@ clavain_in_codex() {
 # Sets CODEX and CODEX_WHY. Only Clavain, without its companions: Codex asks about every hook
 # of a plugin, and not all companions work there.
 install_codex_plugin() {
-    local state
+    local state path
     # Together with the plugin, Codex would have every skill twice.
-    if [[ -e "${HOME}/.agents/skills/clavain" || -L "${HOME}/.agents/skills/clavain" ]]; then
-        CODEX=present CODEX_WHY="as links in ~/.agents/skills, which stay as they are. The guide says how to change to the plugin"
+    for path in "${HOME}/.agents/skills/clavain" "$CODEX_DIR/skills/clavain"; do
+        [[ -e "$path" || -L "$path" ]] || continue
+        if [[ -n "$(find -L "$path" -maxdepth 3 -name SKILL.md 2>/dev/null)" ]]; then
+            CODEX=present CODEX_WHY="from an older version, in $path, which stays as it is. The guide says how to change to the plugin"
+        else
+            CODEX=failed CODEX_WHY="there are no skills in $path. If you don't need it, remove it and run this again"
+        fi
         return
-    elif [[ "$DRY_RUN" == true ]]; then
+    done
+    if [[ "$DRY_RUN" == true ]]; then
         run codex plugin marketplace add "mistakeknot/$MARKET"
         run codex plugin marketplace upgrade "$MARKET"
         run codex plugin add "clavain@$MARKET"
