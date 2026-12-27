@@ -576,6 +576,39 @@ def test_failed_download_is_reported_and_the_old_copy_is_not_run(box, update):
     assert ("If this keeps failing, delete that folder" in out) == update
 
 
+@pytest.mark.parametrize("name", ["intercore", "codex/clavain", "sylveste"])
+@pytest.mark.parametrize("git", ["none", "unfinished"])
+def test_broken_download_never_updates_a_repository_further_up(box, tmp_path, name, git):
+    """A home folder can be a repository itself. Git uses that one when ours has no working .git."""
+    everything(box)
+    box.real("git")
+    env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", **{f"GIT_{who}_{what}": "a" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}}
+
+    def run_git(folder, *args):
+        subprocess.run(["git", "-C", str(folder), *args], env=env, check=True, capture_output=True)
+
+    theirs = tmp_path / "theirs"
+    theirs.mkdir()
+    run_git(theirs, "init", "-q", "-b", "main")
+    (theirs / "dot").write_text("1")
+    run_git(theirs, "add", ".")
+    run_git(theirs, "commit", "-qm", "1")
+    box.home.rmdir()
+    run_git(tmp_path, "clone", "-q", str(theirs), str(box.home))
+    (theirs / "dot").write_text("2")
+    run_git(theirs, "commit", "-qam", "2")
+    folder = own(box) / name
+    folder.mkdir(parents=True)
+    (own(box) / "made-by-sylveste-install.sh").touch()
+    if git == "unfinished":
+        (folder / ".git/objects").mkdir(parents=True)
+    code, out = box.run()
+    assert code == 1, out
+    assert (box.home / "dot").read_text() == "1"
+    part = {"intercore": "Kernel (ic)", "codex/clavain": "Codex skills", "sylveste": "Gemini skills"}[name]
+    assert f"{part}: failed" in out and f"Updating {folder}" in out
+
+
 TLDRS = "context gateway cannot resolve tldrs executable"
 LINK = "agents skills link missing"
 
@@ -675,9 +708,10 @@ def test_commands_that_uninstall_prints_remove_everything(box):
     home = box.home = box.home.parent / "my \"home\" #1's $(x) *"
     home.mkdir()
     assert box.run()[0] == 0
-    old = [".codex/clavain/x", ".codex/interflux/x", ".codex/tldr-swinton/x", ".codex/tool-time/x", ".gemini/generated-skills/x",
-           ".local/share/Sylveste/x", ".clavain/intercore.db", ".clavain/intercore.db-wal", ".codex/.clavain-backups/x", ".local/bin/zaka"]
-    for name in (*old, ".codex/other/x", ".clavain/notes"):
+    old = [".codex/clavain/x", ".codex/interflux/x", ".codex/tldr-swinton/x", ".codex/tool-time/x",
+           ".local/share/Sylveste/x", ".local/share/Demarch/x", ".clavain/intercore.db", ".clavain/intercore.db-wal", ".codex/.clavain-backups/x", ".local/bin/zaka"]
+    kept = {".codex/other/x", ".clavain/notes", ".gemini/generated-skills/x"}  # no version of ours made the last one
+    for name in (*old, *kept):
         (home / name).parent.mkdir(parents=True, exist_ok=True)
         (home / name).write_text("x")
     box.program("Clavain", "scripts/install-codex.sh")
@@ -694,7 +728,7 @@ def test_commands_that_uninstall_prints_remove_everything(box):
         f"ran {folder}/sylveste/{GEMINI} uninstall in {Path.cwd()}",
     ]
     left = {str(path.relative_to(home)) for path in home.rglob("*") if not path.is_dir() and not path.name.startswith(".gone-")}
-    assert left == {".codex/other/x", ".clavain/notes"}
+    assert left == kept
 
 
 def test_uninstall_names_settings_that_mention_us(box):
@@ -844,3 +878,34 @@ def test_gemini_script_writes_nothing_in_a_checkout_with_modules(box, gemini):
     subprocess.run(["bash", str(gemini / GEMINI), "install"], cwd=box.work, env=env, check=True, capture_output=True)
     assert {path: path.read_bytes() for path in gemini.rglob("*") if path.is_file()} == before
     assert list(box.work.iterdir()) == []
+
+
+@pytest.mark.parametrize("folder", ["Sylveste", "Demarch"])
+def test_links_of_an_older_version_get_one_command(box, tmp_path, gemini, folder):
+    """The public version linked skills with "gemini skills link", and commands itself."""
+    home = box.home = box.home.parent / "my \"home\" #1's $(x) *"
+    old = home / ".local/share" / folder / ".gemini"
+    shutil.copytree(gemini / ".gemini", old)
+    real = tmp_path / "dotfiles/skills"  # the folder with the links may be a link too
+    real.mkdir(parents=True)
+    (home / ".gemini/commands").mkdir(parents=True)
+    (home / ".gemini/skills").symlink_to(real)
+    for link, to in (("skills/interdoc", "generated-skills/interdoc"), ("skills/gone", "generated-skills/gone"), ("commands/clavain", "commands/clavain")):
+        (home / ".gemini" / link).symlink_to(old / to)
+    mine = home / ".gemini/skills/interflux"
+    mine.symlink_to(tmp_path / "my/.gemini/generated-skills/interflux")
+    code, out = box.run()
+    assert code == 0, out
+    assert [line.split(",")[0].strip() for line in out.splitlines() if "Kept " in line] == [f"Kept {mine}"]
+    command = [line.strip() for line in out.splitlines() if line.startswith("      find ")]
+    listed = [line.strip() for line in uninstall(box)[1].splitlines() if line.startswith("      find ")]
+    assert len(command) == 1 and listed == command
+    subprocess.run(["bash", "-ec", command[0]], env={"HOME": str(home), "PATH": "/usr/bin:/bin"}, check=True)
+    left = {path.name for kind in ("skills", "commands") for path in (home / ".gemini" / kind).iterdir()}
+    assert left == {"interflux"}  # the person's own skill. Ours come with the next install
+    assert (old / "generated-skills/interdoc").is_dir()
+    for path in home.glob(".gone-*"):  # so that the stand-in for claude has our plugins again
+        path.unlink()
+    code, out = box.run()
+    assert code == 0 and "      find " not in out
+    assert os.readlink(home / ".gemini/skills/interdoc") == f"{own(box)}/sylveste/.gemini/generated-skills/interdoc"

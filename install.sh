@@ -80,6 +80,9 @@ GUIDES="https://github.com/mistakeknot/Sylveste/blob/main/docs"
 OWN="${HOME}/.local/share/sylveste-installer"
 MARK="$OWN/made-by-sylveste-install.sh"
 BIN="${HOME}/.local/bin"
+# For a folder in there without a working .git, git must not use a repository further up,
+# such as a home folder that is one. This also holds for the installers that we start.
+export GIT_CEILING_DIRECTORIES="$OWN"
 
 # What this run really did. Each part ends as installed, present, failed or skipped.
 KERNEL=failed   KERNEL_WHY=""
@@ -87,7 +90,7 @@ PLUGIN=failed   PLUGIN_WHY=""  PLUGIN_OFF=false
 COMPANIONS=skipped  COMPANIONS_WHY=""
 DISABLED=""
 CODEX=skipped   CODEX_WHY=""
-GEMINI=skipped  GEMINI_WHY=""
+GEMINI=skipped  GEMINI_WHY=""  OLD_LINKS=""
 
 # --- Parse arguments ---
 for arg in "$@"; do
@@ -168,6 +171,24 @@ debug() {
 # The folder of the newest Clavain that Claude Code has downloaded. Empty when there is none.
 clavain_plugin() {
     find "$CACHE_DIR/clavain" -name agent-rig.json -exec dirname {} \; 2>/dev/null | sort -V | tail -1 || true
+}
+
+# Earlier versions linked Gemini's skills and commands into their own folder. With "command",
+# print the command that removes those links, or nothing when there are none. Else list them.
+old_gemini_links() {
+    local folder folders=() home="${GEMINI_HOME:-${GEMINI_CLI_HOME:-$HOME}/.gemini}"
+    local wanted=(-maxdepth 1 -type l "(" -lname "*/.local/share/Sylveste/.gemini/*" -o -lname "*/.local/share/Demarch/.gemini/*" ")")
+    for folder in "${GEMINI_SKILLS_DIR:-$home/skills}" "${GEMINI_COMMANDS_DIR:-$home/commands}"; do
+        [[ -z "$(find -H "$folder" "${wanted[@]}" 2>/dev/null)" ]] || folders+=("$folder")
+    done
+    [[ ${#folders[@]} -gt 0 ]] || return 0
+    if [[ "${1:-}" == command ]]; then
+        printf 'find -H'
+        printf ' %q' "${folders[@]}" "${wanted[@]}"
+        printf ' -exec rm {} +\n'
+    else
+        find -H "${folders[@]}" "${wanted[@]}"
+    fi
 }
 
 # --- Uninstall ---
@@ -278,13 +299,18 @@ if [[ "$UNINSTALL" == true ]]; then
         printf -v quoted '%q' "$folder"
         printf -v backups 'CLAVAIN_BACKUP_ROOT=%q' "$CODEX_DIR/.clavain-backups"
         left "$folder/clavain/scripts/install-codex-interverse.sh" \
-            "Codex skills, prompts and settings. Look first: it deletes every prompt called clavain-*" \
+            "Codex skills, prompts and settings. Look first: it deletes every prompt called clavain-*, and links in ~/.agents/skills that have the name of a skill of ours, wherever they lead" \
             "$backups bash $quoted/clavain/scripts/install-codex-interverse.sh uninstall --clone-root $quoted" \
             "$backups bash $quoted/clavain/scripts/install-codex.sh uninstall --source $quoted/clavain"
     done
     script="$OWN/sylveste/scripts/install-gemini-interverse.sh"
     printf -v quoted '%q' "$script"
     left "$script" "Gemini links" "bash $quoted uninstall"
+    command=$(old_gemini_links command)
+    if [[ -n "$command" ]]; then
+        LINES=$((LINES + 1))
+        printf '  %s\n      %s\n' "Gemini links into the folder of an older version, or into a copy that you downloaded there" "$command"
+    fi
     for path in "${HOME}/.kimi-code/config.toml" "${HOME}/.kimi-code/AGENTS.md" "$CODEX_DIR/config.toml" "$CODEX_DIR/AGENTS.md"; do
         ! grep -q 'BEGIN CLAVAIN' "$path" 2>/dev/null ||
             left "$path" "Settings, in the parts between BEGIN CLAVAIN and END CLAVAIN" "Edit the file, if they are still there after the steps above"
@@ -296,7 +322,7 @@ if [[ "$UNINSTALL" == true ]]; then
     done
     left "$OWN" "Our downloads and programs"
     for path in "${HOME}/.codex/clavain" "${HOME}/.codex"/inter* "${HOME}/.codex/tldr-swinton" "${HOME}/.codex/tool-time" \
-        "${HOME}/.gemini/generated-skills" "${HOME}/.local/share/Sylveste"; do
+        "${HOME}/.local/share/Sylveste" "${HOME}/.local/share/Demarch"; do
         left "$path" "Folder of an older version, if you didn't make it yourself"
     done
     for path in "${HOME}/.clavain/intercore.db"*; do
@@ -661,7 +687,13 @@ if command -v gemini &>/dev/null; then
         GEMINI=installed
         if [[ "$GEMINI_OUT" == *"Kept "* ]]; then
             GEMINI_WHY="without those whose name is already in use"
-            printf '%s\n' "$GEMINI_OUT" | grep '^Kept ' | sed 's/^/      /'
+            KEPT=$(printf '%s\n' "$GEMINI_OUT" | grep '^Kept ')
+            OLD_LINKS=$(old_gemini_links command)
+            if [[ -n "$OLD_LINKS" ]]; then
+                # One command for all of these, under the next steps, instead of a line for each.
+                KEPT=$(printf '%s\n' "$KEPT" | grep -vF "$(old_gemini_links | sed 's/^/Kept /; s/$/, so/')" || true)
+            fi
+            [[ -z "$KEPT" ]] || printf '%s\n' "$KEPT" | sed 's/^/      /'
         fi
     else
         GEMINI=failed GEMINI_WHY="their installer failed"
@@ -757,6 +789,11 @@ case "$CODEX" in
     installed) log "  - Codex: restart it to load the skills.  ${BLUE}${GUIDES}/guide-codex-setup.md${RESET}" ;;
     failed)    log "  - Codex: see ${BLUE}${GUIDES}/guide-codex-setup.md${RESET}" ;;
 esac
+if [[ -n "$OLD_LINKS" ]]; then
+    log "  - Gemini still uses links into the folder of an older version, or into a copy that you"
+    log "    downloaded there. To use ours, remove those links and then run this installer again:"
+    printf '      %s\n' "$OLD_LINKS"
+fi
 [[ "$GEMINI" == skipped ]] || log "  - Gemini: see ${BLUE}${GUIDES}/guide-gemini-setup.md${RESET}"
 ! command -v kimi &>/dev/null || log "  - Kimi isn't set up by this installer: see ${BLUE}${GUIDES}/guide-kimi-host.md${RESET}"
 log "  - Guide: ${BLUE}${GUIDES}/guide-full-setup.md${RESET}"
