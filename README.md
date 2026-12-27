@@ -26,7 +26,7 @@ curl -fsSL https://raw.githubusercontent.com/mistakeknot/Sylveste/main/install.s
 
 **Required:** [jq](https://jqlang.github.io/jq/), [Go 1.25+](https://go.dev/dl/), git
 
-**Why Go?** The intercore kernel (`ic`) and `clavain-cli` are Go binaries built from source during installation. They need Go 1.25. Go 1.21 to 1.24 also works if its settings allow it to download that version, which they do by default.
+**Why Go?** The intercore kernel (`ic`) is a Go program that is built from source during installation. It needs Go 1.25. Go 1.21 to 1.24 also works if its settings allow it to download that version, which they do by default.
 
 **Recommended:** Python 3.10+ with PyYAML, [Node.js 20+](https://nodejs.org/), [yq v4](https://github.com/mikefarah/yq)
 
@@ -36,11 +36,11 @@ Install takes ~2 minutes (power user) or ~30 minutes (full platform). Disk: ~2 G
 
 ```bash
 bash install.sh --update      # Update to latest (skip first-time setup)
-bash install.sh --uninstall   # Remove our Claude Code plugins, and list the rest with the commands to remove it
+bash install.sh --uninstall   # Remove our Claude Code and Codex plugins, and list the rest with the commands to remove it
 bash install.sh --dry-run     # Preview what would happen
 ```
 
-Downloads and programs go to `~/.local/share/sylveste-installer`, with links to `ic` and `clavain-cli` in `~/.local/bin`. If you already have a program with one of those names, or an older version of ours, the installer leaves it alone and prints the command that makes room.
+Downloads and programs go to `~/.local/share/sylveste-installer`, with a link to `ic` in `~/.local/bin`. If you already have a program with that name, or an older version of ours, the installer leaves it alone and prints the command that makes room.
 
 First-class agencies are discovered separately from plugins and installed only
 when explicitly selected. For example, on a supported Linux host:

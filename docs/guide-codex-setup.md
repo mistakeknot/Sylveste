@@ -1,157 +1,101 @@
 # Codex CLI Setup Guide
 
-**Time:** 10 minutes
+**Time:** 5 minutes
 
 **Prerequisites:**
-- [Codex CLI](https://openai.com/index/codex/) installed
+- A current [Codex CLI](https://openai.com/index/codex/). Older versions have no plugins: if `codex plugin --help` fails, update Codex first.
 - Git
 
-## Quick Install
+## Install
 
-If you already ran the main Sylveste installer (`install.sh`), Codex skills were installed automatically. That installer keeps its copy of Clavain in `~/.local/share/sylveste-installer/codex/clavain`: use that folder wherever this guide says `~/.codex/clavain`, and update by running `install.sh` again. Verify with:
-
-```bash
-find ~/.agents/skills -mindepth 1 -maxdepth 1 -type l -printf '%f\n' | sort
-```
-
-Expected: `clavain` plus the current set of companion skills discovered from recommended Interverse plugins.
-
-A healthy install includes `clavain` plus companion links such as
-`agent-native-architecture`, `artifact-gen`, `beads-workflow`, `conflict-recovery`, `coordination-protocol`, `doc-watch`, `flux-drive`, `interdoc`, `intermap`, `interpeer`, `mcp-cli`, `memory-synthesis`, `memory-tidy`, `next-work`, `quality`, `slack-messaging`, `systematic-debugging`, `test-driven-development`, `tldrs-agent-workflow`, `tool-time`, `verification-before-completion`, and `working-with-claude-code`.
-
-For the exact source of truth, run:
+The main Sylveste installer (`install.sh`) does this for you when it finds `codex`. To do it yourself, use Codex's own plugin commands:
 
 ```bash
-bash ~/.codex/clavain/scripts/install-codex-interverse.sh doctor
+codex plugin marketplace add mistakeknot/interagency-marketplace
+codex plugin add clavain@interagency-marketplace
 ```
 
-If any are missing, run:
+Restart Codex afterwards.
 
-```bash
-bash os/Clavain/scripts/install-codex-interverse.sh install
-```
+If you have an older setup with links in `~/.agents/skills`, [remove it first](#change-from-the-older-setup). Otherwise Codex has every skill twice.
 
-## Fresh Install (standalone)
+## Hooks
 
-If you only use Codex (no Claude Code), install Clavain skills directly:
+At the next start, Codex says that hooks need review. Hooks are programs in the plugin that run by themselves while you work, for example before an edit or at the end of a session. Codex runs none of them until you approve them. You can look at each one, trust them all, or continue without them.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/mistakeknot/Clavain/main/.codex/agent-install.sh | bash -s -- --update --json
-```
+The skills work without the hooks. Codex also warns that it runs some hooks differently from Claude Code, for example with a shorter time limit at the end of a session.
 
-This clones Clavain into `~/.codex/clavain` and links `~/.agents/skills/clavain`.
+## Use
 
-Then install companion skills:
-
-```bash
-bash ~/.codex/clavain/scripts/install-codex-interverse.sh install
-```
-
-This reconciles the full Codex companion ecosystem:
-- Updates or clones all recommended Interverse repos declared in `os/Clavain/agent-rig.json`
-- Links every companion skill discovered under `skills/**/SKILL.md` with valid frontmatter
-- Generates Clavain prompt wrappers in `~/.codex/prompts/clavain-*.md`
-- Generates companion prompt wrappers in `~/.codex/prompts/<plugin>-<command>.md`
-- Rewrites Clavain prompt references so companion commands route through those generated prompts
-
-Restart Codex after installation.
-
-## How It Works
-
-Codex discovers skills via **`~/.agents/skills/`** — each linked subdirectory containing a `SKILL.md` is loaded at startup.
-
-The installer creates symlinks (not copies), so skills update automatically when the linked repo updates. Example links:
+Ask for a skill by its name with a `$` in front of it:
 
 ```
-~/.agents/skills/clavain                → ~/.codex/clavain/skills
-~/.agents/skills/flux-drive             → ~/.codex/interflux/skills/flux-drive
-~/.agents/skills/flux-research          → ~/.codex/interflux/skills/flux-research
-~/.agents/skills/interdoc               → ~/.codex/interdoc/skills/interdoc
-~/.agents/skills/intermap               → ~/.codex/intermap/skills
-~/.agents/skills/interpeer              → ~/.codex/interpeer/skills/interpeer
-~/.agents/skills/memory-synthesis       → ~/.codex/intermem/skills/synthesize
-~/.agents/skills/memory-tidy            → ~/.codex/intermem/skills/tidy
-~/.agents/skills/next-work              → ~/.codex/internext/skills/next-work
-~/.agents/skills/tool-time              → ~/.codex/tool-time/skills/tool-time-codex
-~/.agents/skills/tldrs-agent-workflow   → ~/.codex/tldr-swinton/.codex/skills/tldrs-agent-workflow
+$clavain:using-clavain
 ```
 
-The exact companion set is intentionally dynamic: it follows the current recommended plugin list in `agent-rig.json` and the skills each repo exposes via `SKILL.md` frontmatter.
-
-Clavain commands are also available as prompt wrappers in `~/.codex/prompts/clavain-*.md`, and companion commands are generated as `~/.codex/prompts/<plugin>-<command>.md`.
-
-The installer also generates namespaced prompt aliases so the prompt namespace is easier to search and remember:
-
-- `~/.codex/prompts/clavain:sprint.md` → `/prompts:clavain:sprint`
-- `~/.codex/prompts/interflux:flux-drive.md` → `/prompts:interflux:flux-drive`
+Codex also picks skills by itself when they fit your request. The `/clavain:…` commands in our other guides are for Claude Code.
 
 ## Verify
 
 ```bash
-bash ~/.codex/clavain/scripts/install-codex-interverse.sh doctor
+codex plugin list -m interagency-marketplace
 ```
 
-For machine-readable output:
+`clavain@interagency-marketplace` must be in the list as installed and enabled. Name the marketplace, as above: in some versions, the command without it takes very long.
+
+## Companion plugins
+
+The installer adds only Clavain to Codex. You can add a companion, such as `interdoc`, yourself:
 
 ```bash
-bash ~/.codex/clavain/scripts/install-codex-interverse.sh doctor --json
+codex plugin add interdoc@interagency-marketplace
 ```
+
+Most were made for Claude Code, so some do less in Codex. Don't add `interflux`, `interkasten`, `interlab`, `pollard` or `tool-time` to Codex for now: their hooks aren't ready for it.
 
 ## Update
 
+Run `install.sh` again, or:
+
 ```bash
-bash ~/.codex/clavain/.codex/agent-install.sh --update
-bash ~/.codex/clavain/scripts/install-codex-interverse.sh install
+codex plugin marketplace upgrade interagency-marketplace
+codex plugin add clavain@interagency-marketplace
 ```
 
-Restart Codex after updating.
-
-## Migrating from Legacy Patterns
-
-If you previously used **superpowers**, **compound-engineering**, or the old `~/.codex/skills/*` bootstrap:
-
-1. Run the ecosystem installer — it automatically cleans up legacy artifacts:
-   ```bash
-   bash ~/.codex/clavain/scripts/install-codex-interverse.sh install
-   ```
-   This removes:
-   - Superpowers prompt wrappers from `~/.codex/prompts/`
-   - Legacy skill symlinks from `~/.codex/skills/`
-   - Warns about the superpowers clone directory (`~/.codex/superpowers/`)
-
-2. Remove any old bootstrap block in `~/.codex/AGENTS.md` that references `superpowers-codex bootstrap` or legacy Codex bootstrap commands.
-
-3. Optionally remove the superpowers clone:
-   ```bash
-   rm -rf ~/.codex/superpowers
-   ```
-
-4. Verify `~/.agents/skills/*` links exist and restart Codex.
-
-The new path (`~/.agents/skills/`) is Codex's native discovery mechanism. The old path (`~/.codex/skills/`) still works if you set `CLAVAIN_LEGACY_SKILLS_LINK=1`, but is deprecated.
+The second command also turns Clavain on if you had turned it off. Restart Codex afterwards. It asks again about hooks that have changed.
 
 ## Uninstall
 
-```bash
-bash ~/.codex/clavain/scripts/install-codex-interverse.sh uninstall
-bash ~/.codex/clavain/scripts/install-codex.sh uninstall
-```
-
-Optionally remove the clone:
+`bash install.sh --uninstall` removes our plugins from Claude Code and from Codex. For Codex alone:
 
 ```bash
-rm -rf ~/.codex/clavain
-# Optional: also remove companion clones managed under ~/.codex/
-# Examples: ~/.codex/interdoc ~/.codex/interflux ~/.codex/intermap ~/.codex/intermem
+codex plugin remove clavain@interagency-marketplace
+codex plugin marketplace remove interagency-marketplace
 ```
+
+Remove the plugins before the marketplace. Codex keeps a note of the hooks that you approved in `~/.codex/config.toml`, in the parts that start with `[hooks.state."clavain@interagency-marketplace`. You can delete those parts.
+
+## Change from the older setup
+
+Earlier versions downloaded our repositories to `~/.codex`, linked their skills in `~/.agents/skills` and wrote prompts such as `/prompts:clavain-sprint`. That setup still works, and `install.sh` leaves it alone. The plugin has the same skills, but not those prompts.
+
+To change to the plugin:
+
+1. See what is there. This only prints, and changes nothing:
+   ```bash
+   bash install.sh --uninstall --dry-run
+   ```
+2. Under "What may be left", look at the entries for `~/.codex` and run the commands for what you want to remove. They leave your own prompts and links alone. Don't use the older `install-codex.sh uninstall` for this: it deletes every prompt whose name starts with `clavain-`, also your own.
+3. In `~/.codex/config.toml` and `~/.codex/AGENTS.md`, delete the parts between `BEGIN CLAVAIN` and `END CLAVAIN`. In `~/.codex/hooks.json`, delete the entries with `/clavain/` in them.
+4. Install the plugin as described above and restart Codex.
 
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| Skills not loaded after install | Codex not restarted | Quit and relaunch Codex CLI |
-| `~/.agents/skills/` missing | Directory not created | `mkdir -p ~/.agents/skills` and re-run installer |
-| Link points to wrong target | Stale symlink from old install | Delete the symlink and re-run installer |
-| Companion repo clone fails | Network or auth issue | Check `git clone` manually: `git clone https://github.com/mistakeknot/interdoc.git ~/.codex/interdoc` |
-| Doctor warns about a companion skill missing frontmatter `name` | The companion repo has an invalid `SKILL.md` header | Update the repo, then re-run `install-codex-interverse.sh install` |
-| `install-codex-interverse.sh` not found | Cached Clavain is outdated | Run `agent-install.sh --update` to pull latest |
+| `codex plugin` is unknown | Codex is too old | Update Codex |
+| Skills don't appear after the install | Codex was not restarted | Quit Codex and start it again |
+| Every skill appears twice | The older setup is still there | [Change from the older setup](#change-from-the-older-setup) |
+| `install.sh` says that Clavain is turned off | You turned it off in Codex | `codex plugin add clavain@interagency-marketplace` turns it on |
+| "Hook failed" | A hook doesn't work in your setup | The skills still work. [Tell us](https://github.com/mistakeknot/Clavain/issues) which hook it is |
+| The marketplace can't be added | No network, or GitHub can't be reached | Try `git ls-remote https://github.com/mistakeknot/interagency-marketplace.git` |

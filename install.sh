@@ -8,7 +8,7 @@
 # Everything that this script downloads or builds goes into one folder of its own,
 # ~/.local/share/sylveste-installer. It uses no other copy of our repositories, and it
 # doesn't replace, move or delete anything that it finds elsewhere. Plugins are the
-# business of Claude Code, and the settings of Codex that of Clavain's own installer.
+# business of Claude Code and Codex: this script only runs their own plugin commands.
 
 set -euo pipefail
 
@@ -89,7 +89,7 @@ KERNEL=failed   KERNEL_WHY=""
 PLUGIN=failed   PLUGIN_WHY=""  PLUGIN_OFF=false
 COMPANIONS=skipped  COMPANIONS_WHY=""
 DISABLED=""
-CODEX=skipped   CODEX_WHY=""
+CODEX=skipped   CODEX_WHY=""   CODEX_OFF=false
 GEMINI=skipped  GEMINI_WHY=""  OLD_LINKS=""
 
 # --- Parse arguments ---
@@ -108,9 +108,9 @@ Flags:
   --dry-run     Show what would happen without executing
   --verbose     Enable debug output
   --update      Update an existing installation (does the same as an install)
-  --uninstall   Remove our Claude Code plugins, and list everything else with the
-                command that removes it (asks first)
-  --keep-marketplace  With --uninstall: leave our plugin marketplace in Claude Code
+  --uninstall   Remove our Claude Code and Codex plugins, and list everything else
+                with the command that removes it (asks first)
+  --keep-marketplace  With --uninstall: leave our plugin marketplace where it is
   --agency=NAME Explicitly install one discovered first-class agency and exit
 
 Downloads and programs go to ~/.local/share/sylveste-installer.
@@ -173,6 +173,13 @@ clavain_plugin() {
     find "$CACHE_DIR/clavain" -name agent-rig.json -exec dirname {} \; 2>/dev/null | sort -V | tail -1 || true
 }
 
+# Print a command that removes what "find" finds with these arguments.
+removal() {
+    printf 'find -H'
+    printf ' %q' "$@" -exec rm "{}" +
+    printf '\n'
+}
+
 # Earlier versions linked Gemini's skills and commands into their own folder. With "command",
 # print the command that removes those links, or nothing when there are none. Else list them.
 old_gemini_links() {
@@ -183,9 +190,7 @@ old_gemini_links() {
     done
     [[ ${#folders[@]} -gt 0 ]] || return 0
     if [[ "${1:-}" == command ]]; then
-        printf 'find -H'
-        printf ' %q' "${folders[@]}" "${wanted[@]}"
-        printf ' -exec rm {} +\n'
+        removal "${folders[@]}" "${wanted[@]}"
     else
         find -H "${folders[@]}" "${wanted[@]}"
     fi
@@ -196,8 +201,8 @@ if [[ "$UNINSTALL" == true ]]; then
     log ""
     log "${BOLD}Sylveste Uninstaller${RESET}"
     log ""
-    log "This removes our plugins from Claude Code. It doesn't delete anything else, but"
-    log "lists what may be left with the command that removes it."
+    log "This removes our plugins from Claude Code and Codex. It doesn't delete anything else,"
+    log "but lists what may be left with the command that removes it."
     if [[ "$DRY_RUN" != true ]]; then
         printf "${YELLOW}Continue? [y/N] ${RESET}"
         confirm=""
@@ -215,66 +220,87 @@ if [[ "$UNINSTALL" == true ]]; then
     fi
     log ""
 
-    log "${BOLD}Claude Code plugins${RESET}"
     PROBLEMS=false
-    # Print those of our plugins that Claude Code lists, one per line.
+    CODEX_NAMES="^\[plugins\..*@$MARKET"
+    # True when file $1 has no line with pattern $2. False when we can't read the file.
+    is_without() {
+        local status=0
+        [[ -e "$1" ]] || return 0
+        grep -q "$2" "$1" 2>/dev/null || status=$?
+        [[ "$status" == 1 ]]
+    }
+    # Print those of our plugins that $1 (claude or codex) has, one per line.
     our_plugins() {
         local listed
-        listed=$(claude plugin list < /dev/null 2>/dev/null) || return 1
+        if [[ "$1" == claude ]]; then
+            listed=$(claude plugin list < /dev/null 2>/dev/null) || return 1
+        elif listed=$(codex plugin list -m "$MARKET" --json < /dev/null 2>/dev/null); then
+            # The list leaves out plugins whose marketplace is gone. Codex's settings still name them.
+            listed+=$'\n'$(grep "$CODEX_NAMES" "$CODEX_DIR/config.toml" 2>/dev/null || true)
+        else
+            # An older Codex has no plugins, and so no list.
+            is_without "$CODEX_DIR/config.toml" "$CODEX_NAMES"
+            return
+        fi
         printf '%s\n' "$listed" | grep -Eo "[[:alnum:]._-]+@$MARKET" | sort -u || true
     }
-    CLAUDE_ERRORS=""
-    # Run claude quietly and remember what it said when it failed. It must not
+    # Run a command quietly and remember what it said when it failed. It must not
     # read our own input, which may be the rest of a list or of this script.
-    ask_claude() {
+    ERRORS=""
+    ask() {
         local out
-        if out=$(claude "$@" < /dev/null 2>&1); then
-            success "claude $*"
+        if out=$("$@" < /dev/null 2>&1); then
+            success "$*"
         else
-            CLAUDE_ERRORS+="$out"$'\n'
+            ERRORS+="$out"$'\n'
         fi
     }
-
-    if ! command -v claude &>/dev/null; then
-        status=0
-        grep -q "@$MARKET" "${HOME}/.claude/plugins/installed_plugins.json" 2>/dev/null || status=$?
-        # 1 means that we read the file and found nothing.
-        if [[ "$status" == 1 || ! -e "${HOME}/.claude/plugins/installed_plugins.json" ]]; then
-            log "  You don't have Claude Code, so there are none."
-        else
-            fail "Our plugins stay: the claude command that removes them wasn't found"
-            PROBLEMS=true
-        fi
-    elif [[ "$DRY_RUN" == true ]]; then
-        log "  ${DIM}[DRY RUN] Would run claude plugin uninstall for each plugin from $MARKET${RESET}"
-        [[ "$KEEP_MARKETPLACE" == true ]] || run claude plugin marketplace remove "$MARKET"
-    elif ! PLUGINS=$(our_plugins); then
-        fail "'claude plugin list' failed, so we can't tell which plugins you have"
-        PROBLEMS=true
-    else
-        for plugin in $PLUGINS; do
-            ask_claude plugin uninstall "$plugin"
-        done
-        [[ "$KEEP_MARKETPLACE" == true ]] || ask_claude plugin marketplace remove "$MARKET"
-
-        # claude also fails for what was never there, so only its lists tell what is left.
-        PLUGINS=$(our_plugins) || PLUGINS="unknown, because 'claude plugin list' failed"
-        if [[ "$KEEP_MARKETPLACE" == true ]]; then
-            log "  Our marketplace stays, as you asked."
-        elif ! LISTED=$(claude plugin marketplace list < /dev/null 2>/dev/null); then
-            PLUGINS+=" ('claude plugin marketplace list' failed)"
-        elif [[ "$LISTED" == *"$MARKET"* ]]; then
-            PLUGINS+=" the marketplace $MARKET"
-        fi
-        if [[ -n "$PLUGINS" ]]; then
-            fail "Still in Claude Code:" $PLUGINS
-            printf '%s' "$CLAUDE_ERRORS" | tail -n 8 | sed 's/^/      /'
+    # $1 is the program, $2 its name, $3 its word for removing a plugin, and $4 the file that
+    # names our plugins in lines with $5.
+    remove_plugins() {
+        local program="$1" name="$2" remove="$3" file="$4" pattern="$5" plugins plugin listed
+        ERRORS=""
+        log "${BOLD}$name plugins${RESET}"
+        if ! command -v "$program" &>/dev/null; then
+            if is_without "$file" "$pattern"; then
+                log "  You don't have $name, so there are none."
+            else
+                fail "Our plugins stay: the $program command that removes them wasn't found"
+                PROBLEMS=true
+            fi
+        elif [[ "$DRY_RUN" == true ]]; then
+            log "  ${DIM}[DRY RUN] Would run $program plugin $remove for each plugin from $MARKET${RESET}"
+            [[ "$KEEP_MARKETPLACE" == true ]] || run "$program" plugin marketplace remove "$MARKET"
+        elif ! plugins=$(our_plugins "$program"); then
+            fail "'$program plugin list' failed, so we can't tell which plugins you have"
             PROBLEMS=true
         else
-            success "None of our plugins are left in Claude Code"
+            for plugin in $plugins; do
+                ask "$program" plugin "$remove" "$plugin"
+            done
+            [[ "$KEEP_MARKETPLACE" == true ]] || ask "$program" plugin marketplace remove "$MARKET"
+
+            # The commands also fail for what was never there, so only the lists tell what is left.
+            plugins=$(our_plugins "$program") || plugins="unknown, because '$program plugin list' failed"
+            if [[ "$KEEP_MARKETPLACE" == true ]]; then
+                log "  Our marketplace stays, as you asked."
+            elif listed=$("$program" plugin marketplace list < /dev/null 2>/dev/null); then
+                [[ "$listed" != *"$MARKET"* ]] || plugins+=" the marketplace $MARKET"
+            elif [[ "$program" == claude ]] || ! is_without "$CODEX_DIR/config.toml" "^\[marketplaces\..*$MARKET"; then
+                plugins+=" ('$program plugin marketplace list' failed)"
+            fi
+            if [[ -n "$plugins" ]]; then
+                fail "Still in $name:" $plugins
+                printf '%s' "$ERRORS" | sed '/^$/d' | tail -n 8 | sed 's/^/      /'
+                PROBLEMS=true
+            else
+                success "None of our plugins are left in $name"
+            fi
         fi
-    fi
-    log ""
+        log ""
+    }
+    remove_plugins claude "Claude Code" uninstall "${HOME}/.claude/plugins/installed_plugins.json" "@$MARKET"
+    remove_plugins codex "Codex" remove "$CODEX_DIR/config.toml" "$CODEX_NAMES"
 
     # Only say what is there. Whether to remove it is up to its owner.
     FOUND=0
@@ -293,19 +319,29 @@ if [[ "$UNINSTALL" == true ]]; then
     }
     log "${BOLD}What may be left${RESET}"
     log "  Nothing below was changed. Some of it may be yours or in use, so look before you remove it."
-    log "  Go from top to bottom: the first commands need the folders that come later, and may remove some of the rest."
+    log "  Go from top to bottom: some commands need a folder that comes later."
     log ""
-    for folder in "$OWN/codex" "${HOME}/.codex"; do
-        printf -v quoted '%q' "$folder"
-        printf -v backups 'CLAVAIN_BACKUP_ROOT=%q' "$CODEX_DIR/.clavain-backups"
-        left "$folder/clavain/scripts/install-codex-interverse.sh" \
-            "Codex skills, prompts and settings. Look first: it deletes every prompt called clavain-*, and links in ~/.agents/skills that have the name of a skill of ours, wherever they lead" \
-            "$backups bash $quoted/clavain/scripts/install-codex-interverse.sh uninstall --clone-root $quoted" \
-            "$backups bash $quoted/clavain/scripts/install-codex.sh uninstall --source $quoted/clavain"
+    # Earlier versions set up Codex with files and links. Name only what is surely theirs: a
+    # prompt with the line that they wrote in each, and a link into a download of ours.
+    prompts=("$CODEX_DIR/prompts" -maxdepth 1 -type f -name "*.md" -exec grep -qxF
+        -e "Codex prompt wrapper generated from Clavain command source."
+        -e "Interverse prompt wrapper generated from companion command source." "{}" ";")
+    if [[ -n "$(find -H "${prompts[@]}" -print 2>/dev/null)" ]]; then
+        left "$CODEX_DIR/prompts" "Codex prompts that an older version wrote, with your changes if you made any. Your own prompts stay" "$(removal "${prompts[@]}")"
+    fi
+    for path in "${HOME}/.codex"/*; do
+        grep -q 'github\.com[:/]mistakeknot/' "$path/.git/config" 2>/dev/null || continue
+        printf -v quoted '%q' "$path"
+        commands=("rm -rf $quoted")
+        links=("${HOME}/.agents/skills" -maxdepth 1 -type l -lname "$path/*")
+        [[ -z "$(find -H "${links[@]}" 2>/dev/null)" ]] || commands=("$(removal "${links[@]}")" "${commands[0]}")
+        left "$path" "Folder of an older version, if you didn't make it yourself, and the Codex skills that are links into it" "${commands[@]}"
     done
-    script="$OWN/sylveste/scripts/install-gemini-interverse.sh"
-    printf -v quoted '%q' "$script"
-    left "$script" "Gemini links" "bash $quoted uninstall"
+    if [[ -f "$MARK" ]]; then
+        script="$OWN/sylveste/scripts/install-gemini-interverse.sh"
+        printf -v quoted '%q' "$script"
+        left "$script" "Gemini links" "bash $quoted uninstall"
+    fi
     command=$(old_gemini_links command)
     if [[ -n "$command" ]]; then
         FOUND=$((FOUND + 1))
@@ -313,22 +349,23 @@ if [[ "$UNINSTALL" == true ]]; then
     fi
     for path in "${HOME}/.kimi-code/config.toml" "${HOME}/.kimi-code/AGENTS.md" "$CODEX_DIR/config.toml" "$CODEX_DIR/AGENTS.md"; do
         ! grep -q 'BEGIN CLAVAIN' "$path" 2>/dev/null ||
-            left "$path" "Settings, in the parts between BEGIN CLAVAIN and END CLAVAIN" "Edit the file, if they are still there after the steps above"
+            left "$path" "Settings, in the parts between BEGIN CLAVAIN and END CLAVAIN" "Edit the file"
     done
     ! grep -q '/clavain/' "$CODEX_DIR/hooks.json" 2>/dev/null ||
-        left "$CODEX_DIR/hooks.json" "Settings, in the entries with /clavain/ in them" "Edit the file, if they are still there after the steps above"
+        left "$CODEX_DIR/hooks.json" "Settings, in the entries with /clavain/ in them" "Edit the file"
+    ! grep -q "^\[hooks\.state\..*@$MARKET" "$CODEX_DIR/config.toml" 2>/dev/null ||
+        left "$CODEX_DIR/config.toml" "Which of our hooks you approved, in the parts [hooks.state…] with @$MARKET" "Edit the file"
     for path in ic clavain-cli zaka alwe; do
         left "$BIN/$path" "Program, or a link to one"
     done
-    left "$OWN" "Our downloads and programs"
-    for path in "${HOME}/.codex/clavain" "${HOME}/.codex"/inter* "${HOME}/.codex/tldr-swinton" "${HOME}/.codex/tool-time" \
-        "${HOME}/.local/share/Sylveste" "${HOME}/.local/share/Demarch"; do
+    [[ ! -f "$MARK" ]] || left "$OWN" "Our downloads and programs"
+    for path in "${HOME}/.local/share/Sylveste" "${HOME}/.local/share/Demarch"; do
         left "$path" "Folder of an older version, if you didn't make it yourself"
     done
     for path in "${HOME}/.clavain/intercore.db"*; do
         left "$path" "Kernel database, with the runs of your projects"
     done
-    left "$CODEX_DIR/.clavain-backups" "Files of yours that Clavain moved away when it was installed"
+    left "$CODEX_DIR/.clavain-backups" "Files of yours that an older version moved away"
     [[ "$FOUND" -gt 0 ]] || log "  We found nothing else."
     log ""
 
@@ -393,7 +430,7 @@ if command -v go &>/dev/null; then
         exit 1
     fi
     at_least() { [[ "${1%%.*}" -gt 1 || "${1#*.}" -ge "$2" ]]; }
-    # The kernel and clavain-cli need Go 1.25. Since 1.21, GOTOOLCHAIN decides which version
+    # The kernel needs Go 1.25. Since 1.21, GOTOOLCHAIN decides which version
     # builds them: "go1.24.1" means that one even if a newer one is installed, and "auto" or
     # "go1.24.1+auto" lets Go download what a build asks for.
     go_setting=local
@@ -642,38 +679,57 @@ fi
 log ""
 
 # --- Codex CLI (optional) ---
-if command -v codex &>/dev/null; then
-    log "${BOLD}Codex CLI detected: Codex skills${RESET}"
-    # Clavain's own installer for Codex. It downloads the companions to our folder too. What
-    # it moves away in Codex's settings must not end up in there, but with those settings.
-    codex_installer() {
-        (cd "$OWN/codex/clavain" && CLAVAIN_BACKUP_ROOT="$CODEX_DIR/.clavain-backups" \
-            CLAVAIN_CLI_LINK="$OWN/bin/clavain-cli" \
-            bash scripts/install-codex-interverse.sh "$@" --source "$OWN/codex/clavain" --clone-root "$OWN/codex")
-    }
-    if ! fetch Clavain codex/clavain; then
-        CODEX=failed CODEX_WHY="their installer could not be downloaded"
+# Print "on" or "off" for Clavain in Codex, or nothing when it isn't there. Fails when Codex
+# doesn't say. Without -m, this command can hang.
+clavain_in_codex() {
+    local listed
+    listed=$(codex plugin list -m "$MARKET" --json < /dev/null 2>/dev/null) || return 1
+    jq -r --arg id "clavain@$MARKET" '.installed[] | select(.pluginId == $id) | if .enabled then "on" else "off" end' <<< "$listed" 2>/dev/null
+}
+
+# Sets CODEX and CODEX_WHY. Only Clavain, without its companions: Codex asks about every hook
+# of a plugin, and not all companions work there.
+install_codex_plugin() {
+    local state
+    # Together with the plugin, Codex would have every skill twice.
+    if [[ -e "${HOME}/.agents/skills/clavain" || -L "${HOME}/.agents/skills/clavain" ]]; then
+        CODEX=present CODEX_WHY="as links in ~/.agents/skills, which stay as they are. The guide says how to change to the plugin"
+        return
     elif [[ "$DRY_RUN" == true ]]; then
-        log "  ${DIM}[DRY RUN] Would run its scripts/install-codex-interverse.sh${RESET}"
-    elif ! { mkdir -p "$OWN/bin" && codex_installer install 2>&1; }; then
-        CODEX=failed CODEX_WHY="their installer failed"
-    elif ! name_it clavain-cli; then
-        CODEX=failed CODEX_WHY="the link ~/.local/bin/clavain-cli could not be made"
-        [[ "$TAKEN" != *clavain-cli ]] || CODEX_WHY="your ~/.local/bin/clavain-cli is another file, or an older version"
-    elif REPORT=$(codex_installer doctor --json 2>/dev/null); then
-        CODEX=installed
-    elif jq -e '.interverse_companions.status == "ok" and (.clavain.issues | length > 0 and all(contains("tldrs")))' \
-        <<< "$REPORT" &>/dev/null; then
-        # A tool of its own that hardly any newcomer has. Clavain works without it.
-        CODEX=installed CODEX_WHY="without the optional program tldrs, so Clavain adds no code summaries to your prompts"
-    else
-        CODEX=failed CODEX_WHY="they were installed, but their check found problems"
-        jq -er '.clavain.issues[] | "      " + .' <<< "$REPORT" 2>/dev/null || true
+        run codex plugin marketplace add "mistakeknot/$MARKET"
+        run codex plugin marketplace upgrade "$MARKET"
+        run codex plugin add "clavain@$MARKET"
+        return
     fi
-    [[ -z "$CODEX_WHY" ]] || warn "Codex skills: $CODEX_WHY"
+    CODEX=failed
+    if ! try codex plugin marketplace add "mistakeknot/$MARKET" < /dev/null; then
+        CODEX_WHY="our plugin marketplace could not be added. An older Codex has no plugins: update it if this keeps failing"
+        return
+    fi
+    try codex plugin marketplace upgrade "$MARKET" < /dev/null || warn "Could not update our marketplace in Codex, so this uses the copy that is there"
+    if ! state=$(clavain_in_codex); then
+        CODEX_WHY="'codex plugin list' failed, so we can't tell whether it is there"
+    elif [[ "$state" == off ]]; then
+        # Adding it again would turn it on.
+        CODEX=present CODEX_WHY="it is turned off" CODEX_OFF=true
+    elif log "  Adding Clavain, which can take half a minute..." && ! try codex plugin add "clavain@$MARKET" < /dev/null; then
+        CODEX_WHY="'codex plugin add' failed"
+    elif [[ "$(clavain_in_codex)" != on ]]; then
+        CODEX_WHY="it is missing from 'codex plugin list'"
+    elif [[ "$state" == on ]]; then
+        CODEX=present
+    else
+        CODEX=installed
+    fi
+}
+
+if command -v codex &>/dev/null; then
+    log "${BOLD}Codex CLI detected: Clavain plugin for Codex${RESET}"
+    install_codex_plugin || true
+    [[ -z "$CODEX_WHY" ]] || warn "Codex: $CODEX_WHY"
     log ""
 else
-    debug "Codex CLI not found, skipping Codex skill setup"
+    debug "Codex CLI not found, skipping its plugin"
 fi
 
 # --- Gemini CLI (optional) ---
@@ -734,7 +790,7 @@ report "Kernel (ic)" "$KERNEL" "$KERNEL_WHY"
 report "Clavain plugin" "$PLUGIN" "$PLUGIN_WHY"
 [[ -z "$COMPANIONS_WHY" ]] || warn "Companion plugins: incomplete, $COMPANIONS_WHY"
 [[ -z "$DISABLED" ]] || warn "Turned off, because they clash with Clavain: $DISABLED"
-[[ "$CODEX" == skipped ]] || report "Codex skills" "$CODEX" "$CODEX_WHY"
+[[ "$CODEX" == skipped ]] || report "Clavain plugin for Codex" "$CODEX" "$CODEX_WHY"
 [[ "$GEMINI" == skipped ]] || report "Gemini skills" "$GEMINI" "$GEMINI_WHY"
 log ""
 
@@ -742,13 +798,13 @@ STATUS=0
 if [[ " $KERNEL $PLUGIN $COMPANIONS $CODEX $GEMINI " == *" failed "* ]]; then
     STATUS=1
 fi
-if [[ "$STATUS" == 0 && "$PLUGIN" == skipped ]]; then
-    log "${YELLOW}Installed without the Clavain plugin, which needs Claude Code.${RESET}"
-elif [[ "$STATUS" == 0 && ( -n "$COMPANIONS_WHY" || "$PLUGIN_OFF" == true ) ]]; then
+if [[ "$STATUS" == 0 && "$PLUGIN" == skipped && "$CODEX" == skipped ]]; then
+    log "${YELLOW}Installed without the Clavain plugin, which needs Claude Code or Codex.${RESET}"
+elif [[ "$STATUS" == 0 && ( -n "$COMPANIONS_WHY" || "$PLUGIN_OFF" == true || "$CODEX_OFF" == true ) ]]; then
     log "${GREEN}✓ Sylveste is installed,${RESET} except for the parts marked above."
 elif [[ "$STATUS" == 0 ]]; then
     log "${GREEN}✓ Sylveste is installed.${RESET}"
-elif [[ " $KERNEL $PLUGIN $CODEX $GEMINI " == *" installed "* || "$PLUGIN" == present ]]; then
+elif [[ " $KERNEL $PLUGIN $CODEX $GEMINI " =~ " "(installed|present)" " ]]; then
     log "${RED}✗ Sylveste is only partly installed.${RESET}"
 else
     log "${RED}✗ Sylveste was not installed.${RESET}"
@@ -786,9 +842,13 @@ if [[ "$HAD_KERNEL" == true && "$KERNEL" == installed ]]; then
 fi
 [[ -z "$DISABLED" ]] || log "  - To turn a plugin back on:         ${BLUE}claude plugin enable <name>${RESET}"
 case "$CODEX" in
-    installed) log "  - Codex: restart it to load the skills.  ${BLUE}${GUIDES}/guide-codex-setup.md${RESET}" ;;
-    failed)    log "  - Codex: see ${BLUE}${GUIDES}/guide-codex-setup.md${RESET}" ;;
+    installed)
+        log "  - Codex: restart it. It then asks whether you trust Clavain's hooks, which are programs that"
+        log "    run by themselves while you work. The skills also work without them."
+        ;;
 esac
+[[ "$CODEX_OFF" == false ]] || log "  - Turn Clavain on in Codex:         ${BLUE}codex plugin add clavain@$MARKET${RESET}"
+[[ "$CODEX" == skipped ]] || log "  - Codex: see ${BLUE}${GUIDES}/guide-codex-setup.md${RESET}"
 if [[ -n "$OLD_LINKS" ]]; then
     log "  - Gemini still uses links into the folder of an older version, or into a copy that you"
     log "    downloaded there. To use ours, remove those links and then run this installer again:"

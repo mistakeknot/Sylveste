@@ -61,21 +61,22 @@ ic version
 
 ## Step 4: Codex CLI (optional)
 
-If you also use the Codex CLI, the main installer (`install.sh`) automatically installs Codex skills when it detects `codex` on PATH. Verify:
+If you also use the Codex CLI, the main installer (`install.sh`) adds the Clavain plugin to it when it finds `codex`. Verify:
 
 ```bash
-ls ~/.agents/skills/
+codex plugin list -m interagency-marketplace
 ```
 
-Expected: `clavain`, `interdoc`, `tool-time`, `tldrs-agent-workflow`
+`clavain@interagency-marketplace` must be in the list as installed and enabled.
 
-If you installed Codex after running the main installer, set up skills manually:
+If you installed Codex after running the main installer, run the installer again or add the plugin yourself:
 
 ```bash
-bash os/Clavain/scripts/install-codex-interverse.sh install
+codex plugin marketplace add mistakeknot/interagency-marketplace
+codex plugin add clavain@interagency-marketplace
 ```
 
-Restart Codex after installation. See the [Codex Setup Guide](guide-codex-setup.md) for details, migration from legacy patterns, and troubleshooting.
+Restart Codex afterwards. It asks whether you trust the plugin's hooks. See the [Codex Setup Guide](guide-codex-setup.md) for these, for changing from the older setup, and for troubleshooting.
 
 ## Step 5: Build Intermute (optional)
 

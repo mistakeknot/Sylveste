@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# uninstall.sh -- Remove our Claude Code plugins, and list what else may be left
+# uninstall.sh -- Remove our Claude Code and Codex plugins, and list what else may be left
 #
 # The same as "bash install.sh --uninstall". Options: --help, --dry-run, --keep-marketplace.
 

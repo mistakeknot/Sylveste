@@ -65,6 +65,36 @@ esac
 exit 0
 """
 
+# What the real one (0.180) does: without -m its list can hang, a removed marketplace hides plugins
+# that the settings still name, and adding a plugin again turns it on.
+CODEX = """
+echo "codex $*" >> "$LOG"
+cat > /dev/null
+case " $CODEX_FAILS " in *" $2 "*|*" $2-$3 "*) echo "codex: no $2 $3" >&2; exit 1 ;; esac
+config="${CODEX_HOME:-$HOME/.codex}/config.toml"
+plugin="${3:-none}"
+case "$*" in
+  "plugin marketplace add mistakeknot/interagency-marketplace") touch "$STATE/market" ;;
+  "plugin marketplace upgrade interagency-marketplace") [ -e "$STATE/market" ] ;;
+  "plugin marketplace remove interagency-marketplace") rm "${STATE:?}/market" ;;
+  "plugin marketplace list") echo "MARKETPLACE  ROOT"; [ ! -e "$STATE/market" ] || echo "interagency-marketplace  /x" ;;
+  "plugin add "*) [ -n "$CODEX_LOSES" ] || echo true > "$STATE/$plugin" ;;
+  "plugin remove "*)
+    rm -f "${STATE:?}/${plugin:?}"
+    [ ! -e "$config" ] || { grep -v "^.plugins.*$plugin" "$config" > "$STATE/new"; cat "$STATE/new" > "$config"; } ;;
+  "plugin list -m interagency-marketplace --json")
+    echo '{"installed": ['
+    comma=""
+    for path in "$STATE"/*@*; do
+      [ -e "$path" ] && [ -e "$STATE/market" ] || continue
+      echo "$comma{\\"pluginId\\": \\"$(basename "$path")\\", \\"enabled\\": $(cat "$path")}"
+      comma=,
+    done
+    echo '], "available": []}' ;;
+  *) echo "WRONG codex $*" >> "$LOG"; exit 2 ;;
+esac
+"""
+
 JQ = "exit 0\n"
 
 
@@ -76,7 +106,8 @@ class Box:
         self.temp = tmp_path / "temp"
         self.log = tmp_path / "calls.log"
         self.repos = tmp_path / "repos"  # what the stand-in for git downloads
-        for folder in (self.home, self.bin, self.work, self.temp, self.repos):
+        self.state = tmp_path / "codex-state"  # the plugins of the stand-in for codex
+        for folder in (self.home, self.bin, self.work, self.temp, self.repos, self.state):
             folder.mkdir()
         self.log.touch()
         for name, body in (("git", GIT), ("go", GO), ("claude", CLAUDE), ("jq", JQ)):
@@ -100,6 +131,7 @@ class Box:
             "TMPDIR": str(self.temp),
             "LOG": str(self.log),
             "REPOS": str(self.repos),
+            "STATE": str(self.state),
             **settings,
         }
         command = ["bash", "-s", "--", *args] if piped else ["bash", str(script), *args]
@@ -160,7 +192,7 @@ def test_without_claude_the_plugin_is_named_as_missing(box):
     (box.bin / "claude").unlink()
     code, out = box.run()
     assert code == 0, out
-    assert "Installed without the Clavain plugin, which needs Claude Code." in out
+    assert "Installed without the Clavain plugin, which needs Claude Code or Codex." in out
     assert "Clavain plugin: not installed, because Claude Code was not found" in out
     assert "Sylveste is installed" not in out
     assert "/clavain:route" not in out
@@ -222,7 +254,8 @@ OURS = "interagency-marketplace"
 
 def companions(box, report, code=0):
     """A Clavain in the plugin cache whose companion installer prints this report."""
-    box.real("jq")
+    if (box.bin / "jq").exists():
+        box.real("jq")
     rig = box.home / ".claude/plugins/cache" / OURS / "clavain/1.0.0"
     (rig / "scripts").mkdir(parents=True)
     names = [f"interflux@{OURS}", "context7@claude-plugins-official", f"interlock@{OURS}"]
@@ -404,38 +437,42 @@ def own(box):
     return box.home / ".local/share/sylveste-installer"
 
 
-CODEX = "scripts/install-codex-interverse.sh"
 GEMINI = "scripts/install-gemini-interverse.sh"
+OLD_CODEX = "scripts/install-codex-interverse.sh"
+
+
+def has_codex(box):
+    if (box.bin / "jq").exists():
+        box.real("jq")
+    box.stand_in("codex", CODEX)
 
 
 def everything(box):
     """All the hosts are there, and all our repositories can be downloaded."""
-    for name in ("codex", "gemini", "kimi"):
+    for name in ("gemini", "kimi"):
         box.stand_in(name, f'echo "{name} $*" >> "$LOG"\n')
-    box.program("Clavain", CODEX, 'echo "ran $0 $* in $PWD, cli $CLAVAIN_CLI_LINK, backups $CLAVAIN_BACKUP_ROOT" >> "$LOG"\n')
+    has_codex(box)
     box.program("Sylveste", GEMINI)
 
 
 @pytest.mark.parametrize("args", [[], ["--update"]])
 def test_all_downloads_go_to_its_own_folder(box, args):
     everything(box)
-    for _ in range(2):  # the first time, and again
+    for codex in ("installed", "already there"):  # the first time, and again
         code, out = box.run(*args)
         assert code == 0, out
-        assert "Codex skills: installed" in out and "Gemini skills: installed" in out
+        assert f"Clavain plugin for Codex: {codex}\n" in out and "Gemini skills: installed" in out
     folder = own(box)
-    assert {path.name for path in folder.iterdir()} == {"made-by-sylveste-install.sh", "bin", "intercore", "codex", "sylveste"}
+    assert {path.name for path in folder.iterdir()} == {"made-by-sylveste-install.sh", "bin", "intercore", "sylveste"}
     assert [path.name for path in (box.home / ".local/share").iterdir()] == [folder.name]
     outside = [path for path in box.files() if not path.startswith(str(box.home / ".local"))]
     assert outside == []
     links = {path.name: os.readlink(path) for path in (box.home / ".local/bin").iterdir()}
-    assert links == {name: str(folder / "bin" / name) for name in ("ic", "clavain-cli")}
+    assert links == {"ic": str(folder / "bin/ic")}
     calls = box.calls()
-    for name, place in (("intercore", "intercore"), ("Clavain", "codex/clavain"), ("Sylveste", "sylveste")):
+    for name, place in (("intercore", "intercore"), ("Sylveste", "sylveste")):
         assert calls.count(f"git clone https://github.com/mistakeknot/{name}.git {folder / place}\n") == 1
         assert calls.count(f"git -C {folder / place} pull --ff-only\n") == 1
-    ran = f"--source {folder}/codex/clavain --clone-root {folder}/codex in {folder}/codex/clavain, cli {folder}/bin/clavain-cli, backups {box.home}/.codex/.clavain-backups\n"
-    assert calls.count(f"ran {CODEX} install {ran}") == 2 and calls.count(f"ran {CODEX} doctor --json {ran}") == 2
 
 
 @pytest.mark.parametrize("piped", [True, False])
@@ -448,7 +485,7 @@ def test_no_copy_of_our_files_elsewhere_is_used_or_changed(box, tmp_path, piped,
     alone.parent.mkdir()
     places = [alone.parent, box.work, tmp_path, tmp_path / "setting", box.home / ".codex/clavain", box.home / ".local/share/Sylveste"]
     for place in places:
-        for name in ("core/intercore/cmd/ic/main.go", "os/Zaka/cmd/zaka/main.go", CODEX, GEMINI, f"os/Clavain/{CODEX}", "os/Clavain/scripts/install-kimi.sh"):
+        for name in ("core/intercore/cmd/ic/main.go", "os/Zaka/cmd/zaka/main.go", GEMINI, OLD_CODEX, f"os/Clavain/{OLD_CODEX}", "os/Clavain/scripts/install-kimi.sh"):
             path = place / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(f'echo "WRONG {path}" >> "$LOG"\n')
@@ -524,21 +561,19 @@ KINDS = ["program", "link", "dangling link", "folder"]
 
 
 @pytest.mark.parametrize("kind", KINDS)
-@pytest.mark.parametrize("name, part", [("ic", "Kernel (ic)"), ("clavain-cli", "Codex skills")])
-def test_name_that_is_taken_stays_and_the_way_on_is_named(box, tmp_path, name, part, kind):
+def test_name_that_is_taken_stays_and_the_way_on_is_named(box, tmp_path, kind):
     everything(box)
-    path = box.home / ".local/bin" / name
+    path = box.home / ".local/bin/ic"
     look = taken(path, kind, tmp_path)
     before = look()
     code, out = box.run()
     assert code == 1, out
     assert look() == before
-    assert re.search(rf"{re.escape(part)}: failed, .*~/\.local/bin/{name} is another file, or an older version", out), out
+    assert "Kernel (ic): failed, it was built, but ~/.local/bin/ic is another file, or an older version" in out
     assert "only partly installed" in out
     command = f"mv -i {path} {path}.old"
     assert command in out
-    if name == "ic":
-        assert "ic init" not in box.calls()  # the other program may use that database
+    assert "ic init" not in box.calls()  # the other program may use that database
     subprocess.run(["bash", "-c", command], check=True)
     code, out = box.run()
     assert code == 0, out
@@ -572,14 +607,14 @@ def test_failed_download_is_reported_and_the_old_copy_is_not_run(box, update):
         box.log.write_text("")
     code, out = box.run(GIT_FAILS="1")
     assert code == 1, out
-    for name in ("Kernel (ic)", "Codex skills", "Gemini skills"):
+    for name in ("Kernel (ic)", "Gemini skills"):
         assert f"{name}: failed" in out
     assert "Clavain plugin: installed" in out
     assert "ran " not in box.calls() and "go build" not in box.calls()
     assert ("If this keeps failing, delete that folder" in out) == update
 
 
-@pytest.mark.parametrize("name", ["intercore", "codex/clavain", "sylveste"])
+@pytest.mark.parametrize("name", ["intercore", "sylveste"])
 @pytest.mark.parametrize("git", ["none", "unfinished"])
 def test_broken_download_never_updates_a_repository_further_up(box, tmp_path, name, git):
     """A home folder can be a repository itself. Git uses that one when ours has no working .git."""
@@ -608,40 +643,94 @@ def test_broken_download_never_updates_a_repository_further_up(box, tmp_path, na
     code, out = box.run()
     assert code == 1, out
     assert (box.home / "dot").read_text() == "1"
-    part = {"intercore": "Kernel (ic)", "codex/clavain": "Codex skills", "sylveste": "Gemini skills"}[name]
+    part = {"intercore": "Kernel (ic)", "sylveste": "Gemini skills"}[name]
     assert f"{part}: failed" in out and f"Updating {folder}" in out
 
 
-TLDRS = "context gateway cannot resolve tldrs executable"
-LINK = "agents skills link missing"
+# --- Codex: its own plugin commands ---
+
+
+CLAVAIN = f"clavain@{OURS}"
+
+
+def test_codex_gets_clavain_and_nothing_else(box):
+    has_codex(box)
+    code, out = box.run()
+    assert code == 0, out
+    assert "Clavain plugin for Codex: installed\n" in out and "whether you trust Clavain's hooks" in out
+    assert [line for line in box.calls().splitlines() if line.startswith("codex ") and " list " not in line] == [
+        f"codex plugin marketplace add mistakeknot/{OURS}", f"codex plugin marketplace upgrade {OURS}", f"codex plugin add {CLAVAIN}"]
+    assert {path.name for path in box.state.iterdir()} == {"market", CLAVAIN}
+    assert "WRONG" not in box.calls() and "Clavain.git" not in box.calls()
+
+
+def test_codex_alone_is_enough(box):
+    has_codex(box)
+    (box.bin / "claude").unlink()
+    code, out = box.run()
+    assert code == 0, out
+    assert "✓ Sylveste is installed." in out
+    code, out = box.run(GIT_FAILS="1")
+    assert code == 1, out
+    assert "Clavain plugin for Codex: already there" in out and "only partly installed" in out
+
+
+def test_codex_never_reads_what_somebody_types(box):
+    has_codex(box)
+    (box.bin / "claude").unlink()
+    box.stand_in("codex", CODEX.replace("cat > /dev/null", 'cat >> "$LOG"'))
+    assert box.run(piped=False, answer="y\ntyped\n")[0] == 0
+    assert box.run("--uninstall", piped=False, answer="y\ntyped\n")[0] == 0
+    assert "codex plugin remove" in box.calls() and "typed" not in box.calls()
+
+
+def test_plugin_that_is_turned_off_in_codex_stays_off(box):
+    has_codex(box)
+    companions(box, {"failed": []})
+    (box.state / "market").touch()
+    (box.state / CLAVAIN).write_text("false\n")
+    (box.state / f"interdoc@{OURS}").write_text("true\n")
+    code, out = box.run()
+    assert code == 0, out
+    assert (box.state / CLAVAIN).read_text() == "false\n"
+    assert "Clavain plugin for Codex: already there, but it is turned off" in out
+    assert f"codex plugin add {CLAVAIN}" in out and "except for the parts marked above" in out
+
+
+@pytest.mark.parametrize("target", [None, "/gone/skills"])
+def test_older_codex_setup_stays_and_gets_no_second_copy(box, target):
+    has_codex(box)
+    path = box.home / ".agents/skills/clavain"
+    path.parent.mkdir(parents=True)
+    path.symlink_to(target) if target else path.mkdir()
+    for args in ([], ["--dry-run"]):
+        code, out = box.run(*args)
+        assert code == 0, out
+        assert "codex plugin" not in box.calls() and "links in ~/.agents/skills, which stay as they are" in out
 
 
 @pytest.mark.parametrize(
-    "issues, companions, expected",
-    [([], "ok", 0), ([TLDRS], "ok", 0), ([TLDRS, LINK], "ok", 1), ([LINK], "ok", 1), ([TLDRS], "fail", 1), ([], "fail", 1), (None, "", 1)],
+    "fails, why",
+    [
+        ("marketplace", "our plugin marketplace could not be added. An older Codex has no plugins"),
+        ("add", "'codex plugin add' failed"),
+        ("list", "'codex plugin list' failed, so we can't tell whether it is there"),
+        (None, "it is missing from 'codex plugin list'"),
+    ],
 )
-def test_codex_check_that_misses_only_an_optional_program_is_no_failure(box, issues, companions, expected):
-    """Hardly any newcomer has tldrs, so the check never passes for them."""
-    box.real("jq")
-    box.stand_in("codex", "exit 0\n")
-    report = json.dumps({"clavain": {"issues": issues}, "interverse_companions": {"status": companions}})
-    healthy = issues == [] and companions == "ok"
-    box.program(
-        "Clavain",
-        CODEX,
-        f"""[ "$1" = doctor ] || exit 0
-echo "a remark" >&2
-echo '{report if issues is not None else "no JSON"}'
-exit {0 if healthy else 1}
-""",
-    )
-    code, out = box.run()
-    assert code == expected, out
-    assert ("Codex skills: installed" in out) == (expected == 0)
-    assert ("Codex skills: installed, but without the optional program tldrs" in out) == (expected == 0 and not healthy)
-    if expected:
-        assert "Codex skills: failed, they were installed, but their check found problems" in out
-        assert all(issue in out for issue in issues or [])
+def test_codex_that_fails_is_reported(box, fails, why):
+    has_codex(box)
+    code, out = box.run(**({"CODEX_FAILS": fails} if fails else {"CODEX_LOSES": "1"}))
+    assert code == 1, out
+    assert f"Clavain plugin for Codex: failed, {why}" in out
+    assert "Clavain plugin: installed" in out and "only partly installed" in out
+
+
+def test_marketplace_that_cannot_be_updated_in_codex_is_named(box):
+    has_codex(box)
+    code, out = box.run(CODEX_FAILS="marketplace-upgrade")
+    assert code == 0, out
+    assert "Could not update our marketplace in Codex" in out and "Clavain plugin for Codex: installed\n" in out
 
 
 @pytest.mark.parametrize("piped", [True, False])
@@ -679,14 +768,20 @@ def test_uninstall_removes_our_plugins_and_nothing_else(box):
     box.log.write_text("")
     code, out = uninstall(box)
     assert code == 0, out
-    assert "None of our plugins are left in Claude Code" in out
+    assert "None of our plugins are left in Claude Code" in out and "None of our plugins are left in Codex" in out
     calls = [line for line in box.calls().splitlines() if " list" not in line]
-    assert calls == [f"claude plugin uninstall clavain@{OURS}", f"claude plugin uninstall interflux@{OURS}", f"claude plugin marketplace remove {OURS}"]
+    assert calls == [
+        f"claude plugin uninstall clavain@{OURS}", f"claude plugin uninstall interflux@{OURS}", f"claude plugin marketplace remove {OURS}",
+        f"codex plugin remove {CLAVAIN}", f"codex plugin marketplace remove {OURS}",
+    ]
+    assert list(box.state.iterdir()) == [] and "WRONG" not in box.calls()
     after = {path: data for path, data in box.files().items() if "/.gone-" not in path}
     assert after == before
 
 
 def test_uninstall_can_keep_the_marketplace(box):
+    has_codex(box)
+    (box.state / "market").touch()
     code, out = uninstall(box, "--keep-marketplace")
     assert code == 0, out
     assert "marketplace remove" not in box.calls()
@@ -705,33 +800,52 @@ def test_uninstall_leaves_and_names_what_has_our_names(box, tmp_path, kind):
         assert f"      rm {'-rf ' if kind == 'folder' else ''}{box.home}/.local/bin/{name}\n" in out
 
 
-def test_commands_that_uninstall_prints_remove_everything(box):
+def test_folder_with_our_name_and_without_our_mark_is_not_called_ours(box):
+    script = own(box) / "sylveste" / GEMINI
+    script.parent.mkdir(parents=True)
+    script.write_text("mine")
+    code, out = uninstall(box)
+    assert code == 0, out
+    assert "sylveste-installer" not in out and "We found nothing else." in out
+
+
+PROMPTS = {"clavain-plan": "Codex prompt wrapper generated from Clavain", "interflux:x": "Interverse prompt wrapper generated from companion"}
+
+
+def test_commands_that_uninstall_prints_remove_all_of_ours_and_nothing_else(box):
     """Run them from top to bottom, as the text says. The names have a space and special characters in them."""
     everything(box)
     home = box.home = box.home.parent / "my \"home\" #1's $(x) *"
     home.mkdir()
     assert box.run()[0] == 0
-    old = [".codex/clavain/x", ".codex/interflux/x", ".codex/tldr-swinton/x", ".codex/tool-time/x",
-           ".local/share/Sylveste/x", ".local/share/Demarch/x", ".clavain/intercore.db", ".clavain/intercore.db-wal", ".codex/.clavain-backups/x", ".local/bin/zaka"]
-    kept = {".codex/other/x", ".clavain/notes", ".gemini/generated-skills/x"}  # no version of ours made the last one
-    for name in (*old, *kept):
+    ours = "[remote \"origin\"]\n\turl = https://github.com/mistakeknot/x.git\n"
+    old = {f".codex/{name}/.git/config": ours for name in ("clavain", "interflux", "tldr-swinton", "pollard")}
+    old |= {f".codex/prompts/{name}.md": f"# x\n\n{line} command source.\n\nmore\n" for name, line in PROMPTS.items()}
+    old |= dict.fromkeys([".local/share/Sylveste/x", ".local/share/Demarch/x", ".clavain/intercore.db", ".clavain/intercore.db-wal", ".codex/.clavain-backups/x", ".local/bin/zaka"], "x")
+    kept = {
+        ".codex/other/x": "x", ".clavain/notes": "x", ".gemini/generated-skills/x": "x",  # no version of ours made the last one
+        # These have names like ours. The first two were deleted by the commands of an earlier draft.
+        ".codex/prompts/clavain-mine.md": "mine", ".codex/prompts/clavain:mine.md": f"like > {PROMPTS['clavain-plan']} command source.\n",
+        ".codex/interests/.git/config": ours.replace("mistakeknot", "me"), ".codex/interviews/x": "mine",
+        ".codex/prompts/sub/clavain-plan.md": f"{PROMPTS['clavain-plan']} command source.\n",
+    }
+    for name, text in {**old, **kept}.items():
         (home / name).parent.mkdir(parents=True, exist_ok=True)
-        (home / name).write_text("x")
-    box.program("Clavain", "scripts/install-codex.sh")
-    shutil.copy(box.repos / "Clavain/scripts/install-codex.sh", own(box) / "codex/clavain/scripts/install-codex.sh")
+        (home / name).write_text(text)
+    links = home / ".agents/skills"
+    links.mkdir(parents=True)
+    for name, target in (("clavain", "clavain/skills"), ("quality", "interflux/skills/quality"), ("interdoc", "other/interdoc"), ("tool-time", "clavain-mine/x")):
+        (links / name).symlink_to(home / ".codex" / target)
     code, out = uninstall(box)
     assert code == 0, out
     commands = [line.strip() for line in out.splitlines() if line.startswith("      ")]
     box.log.write_text("")
     subprocess.run(["bash", "-ec", "\n".join(commands)], env={"HOME": str(home), "PATH": "/usr/bin:/bin", "LOG": str(box.log)}, check=True)
-    folder = own(box)
-    assert box.calls().splitlines() == [
-        f"ran {folder}/codex/clavain/{CODEX} uninstall --clone-root {folder}/codex in {Path.cwd()}, cli , backups {home}/.codex/.clavain-backups",
-        f"ran {folder}/codex/clavain/scripts/install-codex.sh uninstall --source {folder}/codex/clavain in {Path.cwd()}",
-        f"ran {folder}/sylveste/{GEMINI} uninstall in {Path.cwd()}",
-    ]
+    assert box.calls().splitlines() == [f"ran {own(box)}/sylveste/{GEMINI} uninstall in {Path.cwd()}"]
     left = {str(path.relative_to(home)) for path in home.rglob("*") if not path.is_dir() and not path.name.startswith(".gone-")}
-    assert left == kept
+    left |= {str(path.relative_to(home)) for path in links.iterdir()}
+    assert left == {*kept, ".agents/skills/interdoc", ".agents/skills/tool-time"}
+    assert all((home / name).read_text() == text for name, text in kept.items())
 
 
 def test_uninstall_names_settings_that_mention_us(box):
@@ -740,9 +854,12 @@ def test_uninstall_names_settings_that_mention_us(box):
         path.parent.mkdir(exist_ok=True)
         path.write_text("mine\n# BEGIN CLAVAIN MCP SERVERS\n")
     (box.home / ".codex/hooks.json").write_text('{"command": "/x/clavain/hooks/y.sh"}')
+    with (box.home / ".codex/config.toml").open("a") as file:
+        file.write(f'[hooks.state."{CLAVAIN}:hooks/x"]\n')
     before = box.files()
     code, out = uninstall(box)
     assert code == 0, out
+    assert f"Which of our hooks you approved, in the parts [hooks.state…] with @{OURS}" in out
     for name in (".codex/config.toml", ".codex/AGENTS.md", ".codex/hooks.json", ".kimi-code/config.toml", ".kimi-code/AGENTS.md"):
         assert f": {box.home}/{name}\n" in out
     assert not [line for line in out.splitlines() if line.strip().startswith("rm ")]
@@ -817,6 +934,63 @@ def test_uninstall_without_claude_code_names_plugins_that_stay(box, text, code):
     got, out = uninstall(box)
     assert got == code, out
     assert ("Our plugins stay" in out) == bool(code)
+
+
+@pytest.mark.parametrize(
+    "fails, expected",
+    [
+        ("remove", f"Still in Codex: {CLAVAIN}\n      codex: no remove {CLAVAIN}\n"),
+        ("marketplace-remove", f"Still in Codex: the marketplace {OURS}\n"),
+        ("list", "'codex plugin list' failed, so we can't tell which plugins you have"),
+        ("marketplace-list", "Still in Codex: ('codex plugin marketplace list' failed)"),
+    ],
+)
+def test_uninstall_claims_nothing_about_codex_that_it_cannot_see(box, fails, expected):
+    has_codex(box)
+    assert box.run()[0] == 0
+    (box.home / ".codex").mkdir()
+    (box.home / ".codex/config.toml").write_text(f'[plugins."{CLAVAIN}"]\nenabled = true\n[marketplaces.{OURS}]\n')
+    code, out = uninstall(box, CODEX_FAILS=fails)
+    assert code == 1, out
+    assert "None of our plugins are left in Codex" not in out and "✓ Our plugins are removed" not in out
+    assert expected in out
+
+
+def test_uninstall_finds_a_plugin_whose_marketplace_is_gone_from_codex(box):
+    """Then Codex's own list is empty, but its settings still name the plugin."""
+    has_codex(box)
+    path = box.home / ".codex/config.toml"
+    path.parent.mkdir()
+    path.write_text(f'[plugins."interflux@{OURS}"]\nenabled = true\n[plugins."x@theirs"]\n[hooks.state."clavain@{OURS}:x"]\n')
+    code, out = uninstall(box)
+    assert code == 0, out
+    assert f"codex plugin remove interflux@{OURS}\n" in box.calls() and "remove clavain" not in box.calls()
+    assert "None of our plugins are left in Codex" in out
+
+
+@pytest.mark.parametrize("old", [True, False])
+@pytest.mark.parametrize("text, code", [(f'[plugins."{CLAVAIN}"]\n', 1), (f'[plugins."x@y"]\n[hooks.state."{CLAVAIN}:x"]\n', 0), (None, 0)])
+def test_uninstall_with_a_codex_that_has_no_plugin_commands_or_is_gone(box, text, code, old):
+    if old:
+        box.stand_in("codex", "exit 2\n")
+    if text:
+        (box.home / ".codex").mkdir()
+        (box.home / ".codex/config.toml").write_text(text)
+    got, out = uninstall(box)
+    assert ("✓ Our plugins are removed" in out) != bool(code), out
+    assert got == code, out
+    if code:
+        assert ("'codex plugin list' failed" if old else "the codex command that removes them wasn't found") in out
+
+
+def test_uninstall_without_codex_says_when_it_cannot_read_the_settings(box):
+    path = box.home / ".codex/config.toml"
+    path.parent.mkdir()
+    path.touch(mode=0o000)
+    code, out = uninstall(box)
+    path.chmod(0o600)
+    assert code == 1, out
+    assert "Our plugins stay: the codex command that removes them wasn't found" in out
 
 
 def test_uninstall_preview(box):
