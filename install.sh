@@ -337,8 +337,7 @@ if [[ "$UNINSTALL" == true ]]; then
     log "  Nothing below was changed. Some of it may be yours or in use, so look before you remove it."
     log "  Go from top to bottom: some commands need a folder that comes later."
     log ""
-    # Earlier versions set up Codex with files and links. Name only what is surely theirs: a
-    # prompt with the line that they wrote in each, and a link into a download of ours.
+    # These markers suggest an older setup. A fork can also have personal links.
     prompts=("$CODEX_DIR/prompts" -maxdepth 1 -type f -name "*.md" -exec grep -qxF
         -e "Codex prompt wrapper generated from Clavain command source."
         -e "Interverse prompt wrapper generated from companion command source." "{}" ";")
@@ -722,7 +721,8 @@ install_codex_plugin() {
     # Together with the plugin, Codex would have every skill twice.
     for path in "${HOME}/.agents/skills/clavain" "$CODEX_DIR/skills/clavain"; do
         [[ -e "$path" || -L "$path" ]] || continue
-        if [[ -n "$(find -L "$path" -maxdepth 3 -name SKILL.md 2>/dev/null)" ]]; then
+        # A dangling link still matches by name. Follow working links and check readability.
+        if [[ -n "$(find -L "$path" -maxdepth 3 -name SKILL.md -type f -exec test -r {} \; -print 2>/dev/null)" ]]; then
             CODEX=present CODEX_WHY="from an older version, in $path, which stays as it is. The guide says how to change to the plugin"
         else
             CODEX=failed CODEX_WHY="there are no skills in $path. If you don't need it, remove it and run this again"

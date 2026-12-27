@@ -718,21 +718,37 @@ def test_older_codex_setup_stays_and_gets_no_second_copy(box, where, link):
 
 
 @pytest.mark.parametrize("where", OLDER)
-@pytest.mark.parametrize("link", [True, False])
-def test_older_codex_setup_without_skills_is_not_called_installed(box, where, link):
-    """For example a link into a download that is gone. It stays, but Codex has nothing."""
+@pytest.mark.parametrize("kind", ["empty", "missing", "dangling skill", "directory", "unreadable"])
+def test_older_codex_setup_without_skills_is_not_called_installed(box, where, kind):
+    """A working link to the skills folder doesn't guarantee a readable skill."""
     has_codex(box)
     (box.bin / "claude").unlink()
     path = box.home / where
     path.parent.mkdir(parents=True)
-    path.symlink_to("/gone/skills") if link else path.mkdir()
+    skills = box.home / "old/skills"
+    if kind == "empty":
+        path.mkdir()
+    else:
+        path.symlink_to(skills)
+    skill = skills / "sprint/SKILL.md"
+    if kind in ("dangling skill", "directory", "unreadable"):
+        skill.parent.mkdir(parents=True)
+        if kind == "dangling skill":
+            skill.symlink_to(skills / "gone.md")
+        elif kind == "directory":
+            skill.mkdir()
+        else:
+            skill.touch(mode=0o000)
     code, out = box.run()
     assert code == 1, out
     assert f"Clavain plugin for Codex: failed, there are no skills in {path}" in out
     assert "already there" not in out and "Sylveste is installed" not in out
-    assert "codex plugin" not in box.calls() and path.is_symlink() == link
     code, out = box.run("--dry-run")
     assert f"there are no skills in {path}" in out
+    assert "codex plugin" not in box.calls()
+    assert path.is_dir() if kind == "empty" else path.readlink() == skills
+    if kind == "dangling skill":
+        assert skill.readlink() == skills / "gone.md"
 
 
 @pytest.mark.parametrize(

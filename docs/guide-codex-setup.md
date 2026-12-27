@@ -85,11 +85,11 @@ To change to the plugin:
    ```bash
    bash install.sh --uninstall --dry-run
    ```
-2. Under "What may be left", look at the entries for `~/.codex` and `~/.agents/skills` and run the commands for what you want to remove. They leave your own prompts and links alone. Don't use the older `install-codex.sh uninstall` for this: it deletes every prompt whose name starts with `clavain-`, also your own.
+2. Under "What may be left", check every link, prompt and folder in `~/.codex` and `~/.agents/skills`. The list can include your own links, for example when your fork has Clavain as an upstream remote. Skip any command that would remove something you want to keep. Avoid the older `install-codex.sh uninstall`. It deletes every prompt whose name starts with `clavain-`, including yours.
 3. In `~/.codex/config.toml` and `~/.codex/AGENTS.md`, delete the parts between `BEGIN CLAVAIN` and `END CLAVAIN`. In `~/.codex/hooks.json`, delete the entries that name `clavain` (or `Clavain`), `codex-session-refresh.sh`, `remontoire-attention.sh` or `context-gateway.sh`. The first of these would otherwise go on updating the older setup every day.
 4. Install the plugin as described above and restart Codex.
 
-If the older setup used your own copy of the Clavain repository, that copy stays. We don't list it, because Codex no longer uses it after these steps.
+Keep your own copy of the Clavain repository. If it lives directly under `~/.codex`, the preview may list the entire checkout for removal.
 
 ## Troubleshooting
 
@@ -97,7 +97,7 @@ If the older setup used your own copy of the Clavain repository, that copy stays
 |---------|-------|-----|
 | `codex plugin` is unknown | Codex is too old | Update Codex |
 | Skills don't appear after the install | Codex was not restarted | Quit Codex and start it again |
-| `install.sh` says that there are no skills in `~/.agents/skills/clavain` | It is left from an older setup whose copy of Clavain is gone | Remove it, for example with `rm ~/.agents/skills/clavain` if it is a link, and run `install.sh` again |
+| `install.sh` says that there are no skills in `~/.agents/skills/clavain` or `~/.codex/skills/clavain` | The installer found no readable `SKILL.md` file there | Repair the old setup or [check the links before removing it](#change-from-the-older-setup), then run `install.sh` again |
 | Every skill appears twice | The older setup is still there | [Change from the older setup](#change-from-the-older-setup) |
 | `install.sh` says that Clavain is turned off | You turned it off in Codex | `codex plugin add clavain@interagency-marketplace` turns it on |
 | "Hook failed" | A hook doesn't work in your setup | The skills still work. [Tell us](https://github.com/mistakeknot/Clavain/issues) which hook it is |
