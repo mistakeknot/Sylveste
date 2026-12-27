@@ -35,7 +35,7 @@ All user-config writes are backup-first and idempotent. Paths are overridable vi
 
 Other subcommands: `update`, `uninstall`, `doctor [--json]`.
 
-The top-level `install.sh` runs this automatically when `command -v kimi` succeeds (and removes the integration on `--uninstall`).
+The top-level `install.sh` runs this automatically when `command -v kimi` succeeds and it is started from a checkout that has `os/Clavain` (and removes the integration on `--uninstall`). The one-line install skips it and says so.
 
 ## Dogfooding in this repo
 

@@ -79,7 +79,7 @@ fi
 log ""
 log "${BOLD}Uninstalling plugins...${RESET}"
 
-for plugin in "${PLUGINS[@]}"; do
+for plugin in ${PLUGINS[@]+"${PLUGINS[@]}"}; do
     log "  Removing ${plugin}..."
     if run claude plugin uninstall "${plugin}@interagency-marketplace" 2>&1; then
         [[ "$DRY_RUN" != true ]] && success "Removed ${plugin}"
@@ -116,11 +116,10 @@ if command -v gemini &>/dev/null; then
     log ""
     log "${BOLD}Uninstalling Gemini skills...${RESET}"
     
+    # Only from this checkout. The current directory may be somebody else's project.
     GEMINI_SOURCE=""
-    if [[ -f "scripts/install-gemini-interverse.sh" ]]; then
-        GEMINI_SOURCE="."
-    elif [[ -f "${HOME}/.local/share/Sylveste/scripts/install-gemini-interverse.sh" ]]; then
-        GEMINI_SOURCE="${HOME}/.local/share/Sylveste"
+    if [[ -f "$SCRIPT_DIR/scripts/install-gemini-interverse.sh" ]]; then
+        GEMINI_SOURCE="$SCRIPT_DIR"
     fi
     
     if [[ -n "$GEMINI_SOURCE" ]]; then
@@ -144,12 +143,8 @@ if command -v kimi &>/dev/null; then
     log "${BOLD}Uninstalling Kimi integration...${RESET}"
 
     KIMI_SOURCE=""
-    if [[ -f "os/Clavain/scripts/install-kimi.sh" ]]; then
-        KIMI_SOURCE="$(cd "os/Clavain" && pwd)"
-    elif [[ -f "$SCRIPT_DIR/os/Clavain/scripts/install-kimi.sh" ]]; then
+    if [[ -f "$SCRIPT_DIR/os/Clavain/scripts/install-kimi.sh" ]]; then
         KIMI_SOURCE="$SCRIPT_DIR/os/Clavain"
-    elif [[ -f "${HOME}/.local/share/Sylveste/os/Clavain/scripts/install-kimi.sh" ]]; then
-        KIMI_SOURCE="${HOME}/.local/share/Sylveste/os/Clavain"
     fi
 
     if [[ -n "$KIMI_SOURCE" ]]; then

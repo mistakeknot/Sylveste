@@ -5,8 +5,8 @@
 
 set -e
 
-# Ensure we are at the project root
-PROJECT_ROOT=$(git rev-parse --show-toplevel)
+# Always the checkout that this script is in. The current directory may be someone's project.
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PROJECT_ROOT"
 
 SKILLS_DIR=".gemini/generated-skills"
