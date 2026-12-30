@@ -98,12 +98,11 @@ def test_plugin_count_and_table_match_architecture_json():
     for rel in ("plugins/README.md", "plugins/map.md"):
         assert f"{len(plugins)} " in page(rel)
     rows = plugin_rows(page("plugins/map.md"))
-    got = {r[0]: r[1:] for r in rows if r[0] != "Plugin"}
-    want = {
-        k: (v["version"], str(len(v["skills"])), str(len(v["commands"])), str(len(v["agents"])), str(len(v["mcp_servers"])))
+    want = [
+        (k, v["version"], str(len(v["skills"])), str(len(v["commands"])), str(len(v["agents"])), str(len(v["mcp_servers"])))
         for k, v in plugins.items()
-    }
-    assert got == want
+    ]
+    assert sorted(rows) == sorted(want)  # lists, so a repeated plugin fails too
 
 
 def test_summary_lists_every_page_and_all_exist():
