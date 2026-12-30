@@ -15,8 +15,11 @@ def page(rel):
 
 
 def table(text, header):
-    """Every row of the one markdown table that starts with this header."""
-    lines = text.splitlines()
+    """Every row of the one markdown table that starts with this header.
+
+    Markdown still renders an indented row, so indentation never hides one here.
+    """
+    lines = [line.strip() for line in text.splitlines()]
     starts = [i for i, line in enumerate(lines) if line.startswith(header)]
     assert len(starts) == 1, f"expected one table headed {header}"
     rows = []
@@ -29,11 +32,25 @@ def table(text, header):
 
 def layout_rows(text):
     """(path, project, notes) for each module row of a markdown table."""
-    return re.findall(r"^\| `([^`]+)` \| ([^|]*?) \| (.*) \|$", text, flags=re.M)
+    return re.findall(r"^[ \t]*\| `([^`]+)` \| ([^|]*?) \| (.*) \|[ \t]*$", text, flags=re.M)
+
+
+def plugin_rows(text):
+    """(plugin, version, skills, commands, agents, servers) for each plugin row."""
+    return re.findall(r"^[ \t]*\| ([^ |]+) \| ([^ |]+) \| (\d+) \| (\d+) \| (\d+) \| (\d+) \|[ \t]*$", text, flags=re.M)
 
 
 def layout_paths():
     return [r[0] for r in layout_rows(ARCH)]
+
+
+def test_indented_rows_are_read():
+    # Any number of leading spaces, a tab, or trailing spaces must not hide a row.
+    for lead, tail in ((" ", ""), ("   ", ""), ("\t", ""), ("", "  ")):
+        text = f"| Part | Components |\n|---|---|\n| A | a |\n{lead}| B | b |{tail}\n| C | c |\n\n| after | the table |"
+        assert table(text, "| Part | Components |") == [["A", "a"], ["B", "b"], ["C", "c"]]
+        assert layout_rows(f"{lead}| `x/` | X | note |{tail}") == [("x/", "X", "note")]
+        assert plugin_rows(f"{lead}| x | 1.0.0 | 1 | 2 | 3 | 4 |{tail}") == [("x", "1.0.0", "1", "2", "3", "4")]
 
 
 def test_part_names_and_layers_match_sources():
@@ -80,13 +97,12 @@ def test_plugin_count_and_table_match_architecture_json():
     assert PLUGINS["plugin_count"] == len(plugins)
     for rel in ("plugins/README.md", "plugins/map.md"):
         assert f"{len(plugins)} " in page(rel)
-    rows = re.findall(r"^\| ([^ |]+) \| ([^ |]+) \| (\d+) \| (\d+) \| (\d+) \| (\d+) \|$", page("plugins/map.md"), flags=re.M)
-    got = {r[0]: r[1:] for r in rows if r[0] != "Plugin"}
-    want = {
-        k: (v["version"], str(len(v["skills"])), str(len(v["commands"])), str(len(v["agents"])), str(len(v["mcp_servers"])))
+    rows = plugin_rows(page("plugins/map.md"))
+    want = [
+        (k, v["version"], str(len(v["skills"])), str(len(v["commands"])), str(len(v["agents"])), str(len(v["mcp_servers"])))
         for k, v in plugins.items()
-    }
-    assert got == want
+    ]
+    assert sorted(rows) == sorted(want)  # lists, so a repeated plugin fails too
 
 
 def test_summary_lists_every_page_and_all_exist():
