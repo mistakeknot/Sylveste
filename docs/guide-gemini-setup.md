@@ -6,24 +6,30 @@
 - [Gemini CLI](https://github.com/google/gemini-cli) installed (`npm install -g @google/gemini-cli`)
 - Git
 
+## Quick Install
+
+If you already ran the main Sylveste installer (`install.sh`) with `gemini` on your PATH, this is done. Its copy of the repository is in `~/.local/share/sylveste-installer/sylveste`: use that folder below, and update by running `install.sh` again.
+
 ## Fresh Install
 
-Since Gemini CLI uses specialized `SKILL.md` instructions dynamically generated from the Interverse plugins, you should clone the `Sylveste` monorepo to your machine. This gives you a permanent location to sync upstream changes and generate skills from.
+Since Gemini CLI uses specialized `SKILL.md` instructions generated from the Interverse plugins, you should clone the `Sylveste` repository to your machine. It ships those files, and Gemini gets links to them.
 
 1. **Clone the Sylveste Repository**
    Choose a stable location (e.g., `~/projects` or `~/.gemini/sylveste`):
    ```bash
-   git clone --recursive https://github.com/mistakeknot/Sylveste.git ~/.local/share/Sylveste
+   git clone https://github.com/mistakeknot/Sylveste.git ~/.local/share/Sylveste
    cd ~/.local/share/Sylveste
    ```
 
 2. **Run the Gemini Installer**
-   This script will compile the phase documents into Gemini skills, generate Gemini slash-command wrappers from Sylveste `commands/*.md`, and link both globally:
+   This script links the skills and slash commands that the repository ships. If something else of yours already has one of those names, it stays, and the script says so:
    ```bash
    bash scripts/install-gemini-interverse.sh install
    ```
 
-This generates all the required `SKILL.md` files locally, generates project commands in `~/.local/share/Sylveste/.gemini/commands`, registers the skills directory (`~/.local/share/Sylveste/.gemini/generated-skills`) to your global `~/.gemini/skills` directory, and symlinks each command namespace into `~/.gemini/commands`.
+This links each skill in `~/.local/share/Sylveste/.gemini/generated-skills` into your global `~/.gemini/skills` directory, and each command namespace in `~/.local/share/Sylveste/.gemini/commands` into `~/.gemini/commands`.
+
+If you work on Sylveste itself, `scripts/gen-gemini-skills.sh` and `scripts/gen-gemini-commands.sh` regenerate those files. They overwrite what is there.
 
 ## Verify
 
@@ -35,22 +41,21 @@ gemini skills list --all
 
 You should see `clavain`, `interdoc`, `tool-time`, `interflux`, and the rest of the Interverse companion skills in the list.
 
-Check that the commands were generated:
+Check that the commands are linked:
 
 ```bash
-find ~/.gemini/commands -maxdepth 2 -type f -name '*.toml' | rg 'clavain|interflux|interpath'
+find -L ~/.gemini/commands -maxdepth 2 -type f -name '*.toml' | rg 'clavain|interflux|interpath'
 ```
 
 If Gemini is already running, use `/commands reload` to refresh command discovery without restarting the CLI.
 
 ## Update
 
-When new features or upstream skills are added, pull the changes and re-run the installer to sync and re-generate your `SKILL.md` files.
+When new features or upstream skills are added, pull the changes and re-run the installer to link what is new.
 
 ```bash
 cd ~/.local/share/Sylveste
 git pull
-git submodule update --init --recursive
 bash scripts/install-gemini-interverse.sh install
 ```
 

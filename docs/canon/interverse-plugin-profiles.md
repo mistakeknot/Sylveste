@@ -17,7 +17,9 @@ Interverse plugins are grouped into install profiles so Claude Code and Codex ca
 
 ## Installer Contract
 
-The `default` profile is intentionally smaller than the historical recommended set. Optional profiles are additive operator choices:
+The `default` profile is intentionally smaller than the historical recommended set. Optional profiles are additive operator choices.
+
+In Codex, profiles only work with the [older setup](../guide-codex-setup.md#change-from-the-older-setup). `install.sh` adds only Clavain, as a plugin.
 
 ```bash
 bash ~/.codex/clavain/scripts/install-codex-interverse.sh install --profile review
