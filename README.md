@@ -1,146 +1,76 @@
 # Sylveste
 
-Sylveste orchestrates agents by human/machine comparative advantage.
+Sylveste is a toolkit for people running several coding agents in [T3 Code](https://github.com/pingdotgg/t3code) or [bb](https://getbb.app/). In T3 Code, one request lists the decisions waiting for you across your project’s threads.
 
-It is an open-source agency platform for building software with agents: a kernel for evidence and events, operating layers for phase discipline and agent execution, and review loops that decide which work belongs to humans, which work belongs to machines, and which work needs both.
+**Our goal — Start work anywhere. Pick it up anywhere. Know what happened.**
 
-## Quick start
+You should be able to switch apps or machines and still see who did what and which checks ran.
 
-**Try one workflow offline.** [Stage a commit subject example](docs/interverse-package.md#stage-the-offline-starter)
-from local Sylveste and Clavain sources with Python 3.9 or newer on macOS or
-Linux. [Check the copy](docs/interverse-package.md#check-a-copy-or-an-upgrade)
-before you inspect a skill, check a draft or use your own local generator. This
-path needs no provider account, broker or agent configuration. To hand work
-to another machine, [build a single Python file](docs/interverse-package.md#build-a-single-file-for-another-host)
-that also verifies copies without a model.
+## What’s waiting on me?
 
-### Full installation
+In our T3 Code test project, one thread finished a tag filter. Another needed a library to export PDFs. A third asked how to store timestamps.
 
-Install Clavain and the companion ecosystem in one command:
+[Clavain](https://github.com/mistakeknot/Clavain) is Sylveste’s plugin for coding agents. We tried its `open-asks` skill in a new Codex thread.
+
+```text
+Use $clavain:open-asks to show what is waiting on me in meadow-cli.
+```
+
+> ## Needs you
+>
+> 1. **Choose the timestamp format for notes.** Work is paused until you decide.
+>    - **Plain-text lines (recommended)** — `2027-01-01 | text`. Preserves existing search and tag filtering.
+>    - **JSONL** — supports structured metadata but requires changes to existing readers.
+>
+> …
+
+The reply linked to the **Storage format** thread and listed what it checked and skipped. Replace `meadow-cli` with your T3 Code project name.
+
+## Install
+
+**For this setup** you need Bash, curl, Git, [jq](https://jqlang.org/), [Go 1.25+](https://go.dev/dl/) and a signed-in Codex CLI with `codex plugin` support. Put `~/.local/bin` on your `PATH`.
+
+**Optional tools** include `bd` for [Beads](https://github.com/gastownhall/beads) tasks, Python 3.10+ with PyYAML, [Node.js 20+](https://nodejs.org/) and [yq v4](https://github.com/mikefarah/yq).
+
+**Preview the [installer](install.sh) first.**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mistakeknot/Sylveste/main/install.sh | bash -s -- --dry-run
+```
+
+- The installer saves downloads in `~/.local/share/sylveste-installer`, builds `ic` to track runs, links it in `~/.local/bin` and initializes `~/.clavain/intercore.db`. Our test home directory used about 1.8 GB afterward.
+- It installs Clavain wherever it finds Codex or Claude Code, including standalone installations. If it finds Gemini CLI, it links skills and slash commands.
+- If it finds Claude Code, it installs companion plugins and **turns off up to eight official plugins that conflict with Clavain**. It names them afterward. The preview warns about this, and lists the plugins if Claude Code already has Clavain cached.
+
+Check for `code-review`, `pr-review-toolkit`, `code-simplifier`, `commit-commands`, `feature-dev`, `claude-md-management`, `frontend-design` and `hookify` before installing.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mistakeknot/Sylveste/main/install.sh | bash
 ```
 
-### Prerequisites
+Open a **new Codex thread** in T3 Code or bb. Neither app needs a restart. Restart standalone Codex and review any [hooks](docs/guide-codex-setup.md#hooks) before trusting them.
 
-**Required:** [jq](https://jqlang.github.io/jq/), [Go 1.25+](https://go.dev/dl/), git
-
-**Why Go?** The intercore kernel (`ic`) is a Go program that is built from source during installation. It needs Go 1.25. Go 1.21 to 1.24 also works if its settings allow it to download that version, which they do by default.
-
-**Recommended:** Python 3.10+ with PyYAML, [Node.js 20+](https://nodejs.org/), [yq v4](https://github.com/mikefarah/yq)
-
-Install takes ~2 minutes (power user) or ~30 minutes (full platform). Disk: ~2 GB core, ~5 GB with the complete companion set.
-
-### Managing your installation
+### Uninstall
 
 ```bash
-bash install.sh --update      # Update to latest (skip first-time setup)
-bash install.sh --uninstall   # Remove our Claude Code and Codex plugins, and list the rest with the commands to remove it
-bash install.sh --dry-run     # Preview what would happen
+curl -fsSL https://raw.githubusercontent.com/mistakeknot/Sylveste/main/install.sh | bash -s -- --uninstall
 ```
 
-Downloads and programs go to `~/.local/share/sylveste-installer`, with a link to `ic` in `~/.local/bin`. If you already have a program with that name, or an older version of ours, the installer leaves it alone and prints the command that makes room.
+After you confirm in the terminal, this removes `interagency-marketplace` and all its Claude Code and Codex plugins. It leaves official plugins, Gemini links, `ic`, downloads and the database in place and **doesn’t turn disabled plugins back on**.
 
-First-class agencies are discovered separately from plugins and installed only
-when explicitly selected. For example, on a supported Linux host:
+Re-enable plugins with `claude plugin enable <name>`. Review the printed cleanup commands and use their paths with the [Codex](docs/guide-codex-setup.md#uninstall) and [Gemini](docs/guide-gemini-setup.md#uninstall) guides.
 
-```bash
-python3 scripts/interverse_agency.py --root . list
-bash install.sh --agency=remontoire
-python3 scripts/interverse_agency.py --root . doctor remontoire
-```
+## What works today
 
-The shared installer delegates to the agency's declared installer and uses its
-safe defaults. Remontoire installs with its timer disabled; enabling or running
-it remains an explicit operator action documented in
-[the Remontoire README](https://github.com/mistakeknot/Remontoire#readme).
+We tested Codex threads in T3 Code 0.1.18 and bb 0.52.0 with Clavain 0.6.357. We didn’t test Claude Code threads.
 
-Then open Claude Code in your project and run:
+- **T3 Code** — `open-asks` skips settled threads. Don’t rely on it for a list of finished or stuck work.
+- **bb** — New Codex threads load Clavain’s skills. `$clavain:aleph-verify` ran tests and reported the command, exit code and test counts. The decision list doesn’t work in bb yet.
 
-```
-/clavain:project-onboard
-```
+## Who can skip it?
 
-This sets up beads tracking, CLAUDE.md/AGENTS.md, docs structure, observability, and seeds your first roadmap. After that, use `/clavain:route` to start building.
+You can skip this if you work in one thread or need to resume a T3 Code job in bb. That handoff is still a goal.
 
-## What you get
+## Links
 
-- **Comparative-advantage routing:** humans set intent and resolve judgment calls; agents execute bounded work and produce receipts.
-- **Clavain:** the reference Claude Code rig for brainstorm → strategy → plan → execute → review → ship.
-- **Interverse:** companion plugins that add review, phase tracking, doc freshness, semantic search, TUI testing, and other scoped capabilities.
-- **Multi-model review:** Claude, Codex, and Oracle-style second opinions used where their different failure modes help.
-- **Evidence loops:** Beads, Interstat and phase gates record what happened. Using that record to improve routing is [planned](docs/alephspect-vision.md).
-
-## Guides
-
-| Guide | Who it's for | Time |
-|-------|-------------|------|
-| [Power User Guide](docs/guide-power-user.md) | Claude Code users adding Clavain to their workflow | 10 min read |
-| [Full Setup Guide](docs/guide-full-setup.md) | Users who want the complete platform (Go services, TUI tools) | 30 min setup |
-| [Contributing Guide](docs/guide-contributing.md) | Developers who want to modify or extend Sylveste | 45 min setup |
-
-## How it works
-
-Most agent tools skip the product phases (brainstorm, strategy, specification) and jump straight to code generation. The thinking phases are where the real leverage is. Clavain makes them first-class:
-
-1. **Discover**: scan backlog, surface ready work, recommend next task
-2. **Brainstorm**: collaborative dialogue to explore the problem space
-3. **Strategize**: structure ideas into a PRD with trackable features
-4. **Plan**: write bite-sized implementation tasks with TDD
-5. **Execute**: dispatch agents to implement bounded changes
-6. **Review**: multi-agent quality gates catch issues before shipping
-7. **Ship**: land the change with verification and session reflection
-
-The result is not a claim that agents should replace developers. It is a workflow for deciding, with evidence, which parts of the loop machines can run and which parts still require human taste, context, or authority.
-
-## Philosophy
-
-Three principles, applied recursively: every action produces evidence, evidence earns authority, and authority is scoped and composed. The cycle compounds — more autonomy produces more data, more data improves routing, better routing cuts cost, lower cost enables more autonomy.
-
-See [PHILOSOPHY.md](PHILOSOPHY.md) for the full design bets, tradeoffs, and convictions.
-
-## Plugin ecosystem
-
-The Interverse plugin layer is intentionally modular. Sylveste avoids listing every companion in this README because the useful public contract is the standard, not the inventory. See [docs/canon/plugin-standard.md](docs/canon/plugin-standard.md) for the plugin structure and [the interactive ecosystem diagram](https://generalsystemsventures.com/interchart/) (generated by [`scripts/interchart/regenerate-and-deploy.sh`](scripts/interchart/regenerate-and-deploy.sh)) for the current graph.
-
-## Troubleshooting
-
-| Problem | Symptom | Fix |
-|---------|---------|-----|
-| jq missing | `install.sh` exits immediately | `sudo apt install jq` or `brew install jq` |
-| Go too old | Version check fails during install | Install Go 1.25+ from [go.dev](https://go.dev/dl/) |
-| `ic` not found | Commands fail after install | Add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile |
-| ic build fails | Install exits with Go error | Check `go env GOPATH` and network access |
-| Plugins missing | `/clavain:setup` shows gaps | Re-run `install.sh` with Claude Code running |
-| `bd` hangs | Beads commands never return | Run `bash .beads/recover.sh` |
-
-Run `/clavain:doctor` for a full health check.
-
-## Architecture reference
-
-Sylveste has four parts. This table is a map for contributors, not the public pitch. The [vision](docs/sylveste-vision.md) sets the direction, and [docs/architecture.md](docs/architecture.md) explains how the parts connect.
-
-| Part | Component | What it does | Status |
-|------|-----------|--------------|--------|
-| Where you work | [Aleph](https://github.com/mistakeknot/aleph) | Agent workspace, forked from bb | Works today; moving to a thin plugin on stock bb |
-| Where you work | [Citadel](https://github.com/mistakeknot/Autarch) | Questions that need your decision; lives in the Autarch repository | Works today |
-| Where you work | [T3 Code](https://github.com/pingdotgg/t3code) | Agent workspace by another team | Works today |
-| Control and records | [Clavain](https://github.com/mistakeknot/Clavain) | Workflow, rules and review | Works today |
-| Control and records | [Beads](https://github.com/steveyegge/beads) | Tasks and who owns them; an outside project | Works today |
-| Control and records | [Alephcore](https://github.com/mistakeknot/intercore) | Runs, checks and receipts; ships as `intercore` | Works today |
-| Learning and model choice | Elench | Compares models ([`interrank`](https://github.com/mistakeknot/interrank)) and review results | Works today; does not change routing by itself |
-| Learning and model choice | Elench | [Learns from past runs](docs/alephspect-vision.md) and suggests better routes; succeeds [Interspect](https://github.com/mistakeknot/interspect), whose automatic collection is frozen | Planned |
-| Tools that run the agents | Claude Code, Codex, Antigravity and other supported hosts | Run the agents | Works today |
-
-The [Interverse](https://github.com/mistakeknot/interagency-marketplace) plugins are the earlier toolset. They remain installable. The ones still needed are becoming separate components, and existing names keep working until callers move.
-
-Also in the Sylveste family: [Remontoire](https://github.com/mistakeknot/Remontoire) (portfolio research and experiments), [Intermute](https://github.com/mistakeknot/intermute) (multi-agent coordination), [Intermesh](https://github.com/mistakeknot/intermesh) (Agent Skills registry and router), [interbase](https://github.com/mistakeknot/interbase) (SDK), interbench and [interband](https://github.com/mistakeknot/interband).
-
-### Naming convention
-
-All module names are **lowercase** except proper nouns such as **Aleph**, **Alephcore**, **Citadel**, **Clavain**, **Elench**, **Sylveste**, **Interverse**, **Autarch**, **Interspect**, and **Intercore**.
-
-## License
-
-MIT
+[Codex setup](docs/guide-codex-setup.md) · [Claude Code setup](docs/guide-power-user.md) · [Full setup](docs/guide-full-setup.md) · [Vision](docs/sylveste-vision.md) · [Architecture](docs/architecture.md) · [Contributing](docs/guide-contributing.md) · [MIT license](LICENSE)
