@@ -48,7 +48,9 @@ CLAUDE = """
 echo "claude $*" >> "$LOG"
 cat > /dev/null
 case "$*" in
-  "plugin marketplace list --json") echo "${OFFICIAL_LIST:-[]}" ;;
+  "plugin marketplace list --json")
+    [ -z "$OLD_CLAUDE" ] || { echo "unknown option --json" >&2; exit 1; }
+    echo "${OFFICIAL_LIST:-[]}" ;;
   "plugin marketplace add anthropics/claude-plugins-official")
     [ -z "$OFFICIAL_FAILS" ] || { echo "download failed"; exit 1; }
     touch "$HOME/.official" ;;
@@ -291,32 +293,28 @@ fi
 
 
 @pytest.mark.parametrize("source", [
-    {"source": "github", "repo": OFFICIAL},
-    {"source": "git", "url": f"https://github.com/{OFFICIAL}.git"},
+    {"source": "github", "repo": "Anthropics/claude-plugins-official"},
+    {"source": "git", "url": f"git@github.com:{OFFICIAL}"},
 ])
 def test_official_marketplace_already_present(box, source):
-    companions(box, {"failed": []})
+    companions(box, {"installed": ["interflux", "interlock"], "failed": []})
     listed = json.dumps([{"name": "claude-plugins-official", **source}])
     code, out = box.run(OFFICIAL_LIST=listed)
-    assert code == 0 and "claude-plugins-official" in out, out
+    assert code == 0 and "Installed 2 new plugins" in out, out
     assert f"marketplace add {OFFICIAL}" not in box.calls()
 
 
-@pytest.mark.parametrize("settings, reason", [
-    ({"OFFICIAL_LIST": '[{"name":"claude-plugins-official","source":"github","repo":"other/plugins"}]'}, "another source"),
-    ({"OFFICIAL_LIST": "invalid"}, "marketplace list"),
-    ({"OFFICIAL_FAILS": "1"}, "download failed"),
-])
-def test_official_marketplace_problem_stops_companions_only(box, settings, reason):
-    rig = companions(box, {})
-    (rig / "scripts/modpack-install.sh").write_text('echo "ran companions" >> "$LOG"\n')
+@pytest.mark.parametrize("settings", [{"OLD_CLAUDE": "1"}, {"OFFICIAL_LIST": "invalid"}, {"OFFICIAL_FAILS": "1"}])
+def test_official_marketplace_problem_still_installs_other_companions(box, settings):
+    failed = ["context7@claude-plugins-official"] if "OFFICIAL_FAILS" in settings else []
+    companions(box, {"installed": ["interflux", "interlock"], "failed": failed})
     code, out = box.run(**settings)
-    assert code == 1 and reason in out and "claude-plugins-official" in out, out
-    assert "Kernel (ic): installed" in out and "Companion plugins: incomplete" in out
-    assert "ran companions" not in box.calls()
-    if "OFFICIAL_LIST" in settings:
-        assert f"marketplace add {OFFICIAL}" not in box.calls()
-        assert "remove claude-plugins-official" not in box.calls()
+    assert "Installed 2 new plugins" in out, out
+    assert box.calls().count(f"marketplace add {OFFICIAL}\n") == 1
+    assert "unknown option" not in out and "download failed" not in out and "parse error" not in out
+    assert code == int(bool(failed)), out
+    assert (f"Could not add {OFFICIAL}" in out) == bool(failed)
+    assert ("Failed: context7@claude-plugins-official" in out) == bool(failed)
 
 
 
@@ -397,7 +395,7 @@ def test_dry_run_does_not_start_the_companion_installer(box):
     code, out = box.run("--dry-run")
     assert code == 0, out
     assert box.files() == before and box.calls() == ""
-    assert "Would turn these off if you have them, because they clash with Clavain: x@y" in out
+    assert "official plugins" in out and "x@y" in out
 
 
 def test_the_current_project_is_not_touched(box):
@@ -838,6 +836,8 @@ def test_dry_run_changes_nothing_and_claims_nothing(box, piped):
     assert box.files() == before
     assert box.calls() == ""
     assert OFFICIAL in out
+    assert "turn off" in out and "official plugins" in out
+    assert "https://github.com/mistakeknot/Clavain/blob/main/agent-rig.json" in out
     assert "This was a preview. Nothing was changed." in out
     assert "installed" not in out.lower()
     assert "Next steps" not in out
@@ -874,6 +874,17 @@ def test_uninstall_removes_our_plugins_and_nothing_else(box):
     assert list(box.state.iterdir()) == [] and "WRONG" not in box.calls()
     after = {path: data for path, data in box.files().items() if "/.gone-" not in path}
     assert after == before
+
+
+@pytest.mark.parametrize("present", [True, False])
+def test_uninstall_official_retention_notice_in_claude_section_only(box, present):
+    if not present:
+        (box.bin / "claude").unlink()
+    code, out = box.run("--uninstall", "--dry-run")
+    assert code == 0, out
+    section = out.split("Claude Code plugins\n")[1].split("\n\n")[0]
+    assert ("We leave claude-plugins-official" in section) == present
+    assert out.count("claude-plugins-official") == int(present)
 
 
 def test_uninstall_can_keep_the_marketplace(box):
@@ -976,16 +987,21 @@ def test_uninstall_preview_relative_dangling_link(box):
     assert os.readlink(link) == "../gone"
 
 
-def test_uninstall_preview_direct_checkout_link(box):
+@pytest.mark.parametrize("suffix", ["", "/", "/.", "//skills"])
+def test_uninstall_preview_direct_checkout_link(box, suffix):
     repo = box.home / ".codex/clavain"
     (repo / ".git").mkdir(parents=True)
     (repo / ".git/config").write_text("url = https://github.com/mistakeknot/Clavain.git\n")
     link = box.home / ".agents/skills/clavain"
     link.parent.mkdir(parents=True)
-    link.symlink_to(repo)
+    target = str(repo) + suffix
+    link.symlink_to(target)
     code, out = box.run("--uninstall", "--dry-run")
-    assert code == 0 and f"rm {link}\n" in out, out
-    assert link.readlink() == repo and repo.is_dir()
+    assert code == 0 and os.readlink(link) == target and repo.is_dir(), out
+    assert f"rm {link}\n" in out, out
+    commands = [line.strip() for line in out.splitlines() if line.startswith("      ")]
+    subprocess.run(["bash", "-ec", "\n".join(commands)], cwd=box.work, check=True)
+    assert not link.is_symlink() and not repo.exists()
 
 
 @pytest.mark.parametrize("codex", ["own", ".codex"])

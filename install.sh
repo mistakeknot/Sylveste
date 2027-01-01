@@ -315,10 +315,12 @@ if [[ "$UNINSTALL" == true ]]; then
                 success "None of our plugins are left in $name"
             fi
         fi
+        if [[ "$program" == claude ]] && command -v claude &>/dev/null; then
+            log "  We leave claude-plugins-official and its plugins alone."
+        fi
         log ""
     }
     remove_plugins claude "Claude Code" uninstall "${HOME}/.claude/plugins/installed_plugins.json" "@$MARKET"
-    log "  We leave claude-plugins-official and its plugins alone."
     remove_plugins codex "Codex" remove "$CODEX_DIR/config.toml" "$CODEX_NAMES"
 
     # Only say what is there. Whether to remove it is up to its owner.
@@ -347,23 +349,15 @@ if [[ "$UNINSTALL" == true ]]; then
     if [[ -n "$(find -H "${prompts[@]}" -print 2>/dev/null)" ]]; then
         left "$CODEX_DIR/prompts" "Codex prompts that an older version wrote, with your changes if you made any. Your own prompts stay" "$(removal "${prompts[@]}")"
     fi
-    for path in "${HOME}/.codex"/*; do
-        is_our_repo "$path" || continue
-        printf -v quoted '%q' "$path"
-        commands=("rm -rf $quoted")
-        links=("${HOME}/.agents/skills" -maxdepth 1 -type l -lname "$path/*")
-        [[ -z "$(find -H "${links[@]}" 2>/dev/null)" ]] || commands=("$(removal "${links[@]}")" "${commands[0]}")
-        left "$path" "Folder of an older version, if you didn't make it yourself, and the Codex skills that are links into it" "${commands[@]}"
-    done
-    # Links into our repositories elsewhere, and what keeps the installer from adding the plugin.
+    # List each link once, before the checkout it points to.
     for path in "$CODEX_DIR/skills/clavain" "${HOME}/.agents/skills"/*; do
         folder=$(repo_of_link "$path")
         [[ "${path##*/}" == clavain || -n "$folder" ]] || continue
-        # The command above covers links into the folder, but not links to the folder itself.
-        if [[ "$path" != "$CODEX_DIR"/* && "${folder%/*}" == "${HOME}/.codex" && "$(readlink "$path")" == "$folder"/* ]]; then
-            continue
-        fi
         left "$path" "Codex skills of an older version, if you didn't put them there yourself"
+    done
+    for path in "${HOME}/.codex"/*; do
+        is_our_repo "$path" || continue
+        left "$path" "Folder of an older version, if you didn't make it yourself"
     done
     if [[ -f "$MARK" ]]; then
         script="$OWN/sylveste/scripts/install-gemini-interverse.sh"
@@ -536,30 +530,6 @@ fetch() {
     fi
 }
 
-# Claude Code normally adds this at the first interactive start. Scripts can run first.
-official_marketplace() {
-    local state
-    if ! state=$(claude plugin marketplace list --json < /dev/null | jq -er --arg repo "$OFFICIAL" '
-        arrays | map(select(.name == "claude-plugins-official")) |
-        if length == 0 then "missing"
-        elif length == 1 and (.[0] |
-            (.source == "github" and .repo == $repo) or
-            (.source == "git" and (.url == "https://github.com/\($repo).git" or .url == "git@github.com:\($repo).git")))
-        then "present" else "conflict" end'); then
-        COMPANIONS_WHY="could not check claude-plugins-official with 'claude plugin marketplace list'"
-    elif [[ "$state" == missing ]]; then
-        log "  Adding $OFFICIAL..."
-        try claude plugin marketplace add "$OFFICIAL" < /dev/null && return 0
-        COMPANIONS_WHY="could not add $OFFICIAL"
-    elif [[ "$state" == present ]]; then
-        success "claude-plugins-official already added"
-        return 0
-    else
-        COMPANIONS_WHY="claude-plugins-official is from another source. We left it alone"
-    fi
-    return 1
-}
-
 # Sets PLUGIN and PLUGIN_WHY. A failure here must not stop the kernel build.
 install_claude_plugins() {
     # Step 1: Add marketplace
@@ -626,25 +596,37 @@ install_claude_plugins() {
     fi
 
     # Step 3: Install Interverse companion plugins
-    if [[ "$DRY_RUN" == true ]]; then
-        log "  ${DIM}[DRY RUN] Would add $OFFICIAL for companion plugins if missing${RESET}"
-    fi
     PLUGIN_DIR=$(clavain_plugin)
     MODPACK="${PLUGIN_DIR}/scripts/modpack-install.sh"
+
+    if [[ "$DRY_RUN" == true ]]; then
+        log "  ${DIM}[DRY RUN] Would add $OFFICIAL for companion plugins if missing${RESET}"
+        if [[ -n "$PLUGIN_DIR" ]]; then
+            DISABLED=$(jq -r '[.plugins.hard_conflicts[]?.source] | join(" ")' "$PLUGIN_DIR/agent-rig.json" 2>/dev/null || true)
+        fi
+        if [[ -n "$DISABLED" ]]; then
+            warn "Would turn off these official plugins if you have them, because they clash with Clavain: $DISABLED"
+        else
+            warn "Clavain may turn off official plugins that clash with it. See the hard_conflicts list in https://github.com/mistakeknot/Clavain/blob/main/agent-rig.json"
+        fi
+    fi
 
     if [[ -n "$PLUGIN_DIR" ]] && [[ -f "$MODPACK" ]]; then
         log ""
         log "${BOLD}Installing Interverse companion plugins...${RESET}"
         if [[ "$DRY_RUN" == true ]]; then
             log "  ${DIM}[DRY RUN] Would run bash $MODPACK${RESET}"
-            DISABLED=$(jq -r '[.plugins.hard_conflicts[]?.source] | join(" ")' "$PLUGIN_DIR/agent-rig.json" 2>/dev/null || true)
-            [[ -z "$DISABLED" ]] || warn "Would turn these off if you have them, because they clash with Clavain: $DISABLED"
             return 0
         fi
         MODPACK_FLAGS=""
         [[ "$VERBOSE" != true ]] && MODPACK_FLAGS="--quiet"
         COMPANIONS=failed
-        official_marketplace || return 0
+        # Claude Code normally adds this at the first interactive start. Scripts can run first.
+        if ! claude plugin marketplace list --json < /dev/null 2>/dev/null |
+            jq -e 'any(.[]; .name == "claude-plugins-official")' &>/dev/null; then
+            claude plugin marketplace add "$OFFICIAL" < /dev/null &>/dev/null ||
+                warn "Could not add $OFFICIAL. Trying the companion plugins anyway."
+        fi
 
         # JSON is on stdout (multi-line); jq -e fails when the lists aren't there.
         if ! MODPACK_OUT=$(bash "$MODPACK" $MODPACK_FLAGS 2>/dev/null); then
