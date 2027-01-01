@@ -72,6 +72,7 @@ UNINSTALL=false
 KEEP_MARKETPLACE=false
 AGENCY=""
 MARKET=interagency-marketplace
+OFFICIAL=anthropics/claude-plugins-official
 CACHE_DIR="${HOME}/.claude/plugins/cache/$MARKET"
 CODEX_DIR="${CODEX_HOME:-${HOME}/.codex}"
 GUIDES="https://github.com/mistakeknot/Sylveste/blob/main/docs"
@@ -183,6 +184,7 @@ repo_of_link() {
     local folder
     folder=$(readlink "$1" 2>/dev/null) || return 0
     [[ "$folder" == /* ]] || folder="${1%/*}/$folder"
+    [[ "$folder" == /* ]] || folder="$PWD/$folder"
     while [[ -n "$folder" ]] && ! is_our_repo "$folder"; do folder="${folder%/*}"; done
     printf '%s\n' "$folder"
 }
@@ -252,7 +254,7 @@ if [[ "$UNINSTALL" == true ]]; then
             listed=$(claude plugin list < /dev/null 2>/dev/null) || return 1
         elif listed=$(codex plugin list -m "$MARKET" --json < /dev/null 2>/dev/null); then
             # The list leaves out plugins whose marketplace is gone. Codex's settings still name them.
-            listed+=$'\n'$(grep "$CODEX_NAMES" "$CODEX_DIR/config.toml" 2>/dev/null | grep -Eo "[[:alnum:]._-]+@${MARKET}[\"']" || true)
+            listed+=$'\n'$(grep -o "$CODEX_NAMES" "$CODEX_DIR/config.toml" 2>/dev/null | grep -Eo "[[:alnum:]._-]+@${MARKET}[\"']" || true)
         else
             # An older Codex has no plugins, and so no list.
             is_without "$CODEX_DIR/config.toml" "$CODEX_NAMES"
@@ -316,6 +318,7 @@ if [[ "$UNINSTALL" == true ]]; then
         log ""
     }
     remove_plugins claude "Claude Code" uninstall "${HOME}/.claude/plugins/installed_plugins.json" "@$MARKET"
+    log "  We leave claude-plugins-official and its plugins alone."
     remove_plugins codex "Codex" remove "$CODEX_DIR/config.toml" "$CODEX_NAMES"
 
     # Only say what is there. Whether to remove it is up to its owner.
@@ -356,8 +359,10 @@ if [[ "$UNINSTALL" == true ]]; then
     for path in "$CODEX_DIR/skills/clavain" "${HOME}/.agents/skills"/*; do
         folder=$(repo_of_link "$path")
         [[ "${path##*/}" == clavain || -n "$folder" ]] || continue
-        # The entry above for that folder also removes these.
-        [[ "$path" == "$CODEX_DIR"/* || "${folder%/*}" != "${HOME}/.codex" ]] || continue
+        # The command above covers links into the folder, but not links to the folder itself.
+        if [[ "$path" != "$CODEX_DIR"/* && "${folder%/*}" == "${HOME}/.codex" && "$(readlink "$path")" == "$folder"/* ]]; then
+            continue
+        fi
         left "$path" "Codex skills of an older version, if you didn't put them there yourself"
     done
     if [[ -f "$MARK" ]]; then
@@ -531,6 +536,30 @@ fetch() {
     fi
 }
 
+# Claude Code normally adds this at the first interactive start. Scripts can run first.
+official_marketplace() {
+    local state
+    if ! state=$(claude plugin marketplace list --json < /dev/null | jq -er --arg repo "$OFFICIAL" '
+        arrays | map(select(.name == "claude-plugins-official")) |
+        if length == 0 then "missing"
+        elif length == 1 and (.[0] |
+            (.source == "github" and .repo == $repo) or
+            (.source == "git" and (.url == "https://github.com/\($repo).git" or .url == "git@github.com:\($repo).git")))
+        then "present" else "conflict" end'); then
+        COMPANIONS_WHY="could not check claude-plugins-official with 'claude plugin marketplace list'"
+    elif [[ "$state" == missing ]]; then
+        log "  Adding $OFFICIAL..."
+        try claude plugin marketplace add "$OFFICIAL" < /dev/null && return 0
+        COMPANIONS_WHY="could not add $OFFICIAL"
+    elif [[ "$state" == present ]]; then
+        success "claude-plugins-official already added"
+        return 0
+    else
+        COMPANIONS_WHY="claude-plugins-official is from another source. We left it alone"
+    fi
+    return 1
+}
+
 # Sets PLUGIN and PLUGIN_WHY. A failure here must not stop the kernel build.
 install_claude_plugins() {
     # Step 1: Add marketplace
@@ -597,6 +626,9 @@ install_claude_plugins() {
     fi
 
     # Step 3: Install Interverse companion plugins
+    if [[ "$DRY_RUN" == true ]]; then
+        log "  ${DIM}[DRY RUN] Would add $OFFICIAL for companion plugins if missing${RESET}"
+    fi
     PLUGIN_DIR=$(clavain_plugin)
     MODPACK="${PLUGIN_DIR}/scripts/modpack-install.sh"
 
@@ -612,6 +644,7 @@ install_claude_plugins() {
         MODPACK_FLAGS=""
         [[ "$VERBOSE" != true ]] && MODPACK_FLAGS="--quiet"
         COMPANIONS=failed
+        official_marketplace || return 0
 
         # JSON is on stdout (multi-line); jq -e fails when the lists aren't there.
         if ! MODPACK_OUT=$(bash "$MODPACK" $MODPACK_FLAGS 2>/dev/null); then

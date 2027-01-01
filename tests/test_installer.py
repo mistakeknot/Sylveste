@@ -48,6 +48,10 @@ CLAUDE = """
 echo "claude $*" >> "$LOG"
 cat > /dev/null
 case "$*" in
+  "plugin marketplace list --json") echo "${OFFICIAL_LIST:-[]}" ;;
+  "plugin marketplace add anthropics/claude-plugins-official")
+    [ -z "$OFFICIAL_FAILS" ] || { echo "download failed"; exit 1; }
+    touch "$HOME/.official" ;;
   "plugin marketplace add "*) [ -z "$MARKET_FAILS" ] || { echo "no marketplace"; exit 1; } ;;
   "plugin install "*) [ -z "$PLUGIN_PRESENT" ] || { echo "already installed"; exit 1; } ;;
   "plugin uninstall "*|"plugin marketplace remove "*)
@@ -263,6 +267,56 @@ def companions(box, report, code=0):
         json.dumps({"plugins": {"recommended": [{"source": name} for name in names]}})
     )
     (rig / "scripts/modpack-install.sh").write_text(f"echo '{json.dumps(report)}'\nexit {code}\n")
+    return rig
+
+
+OFFICIAL = "anthropics/claude-plugins-official"
+
+
+def test_official_marketplace_before_companions(box):
+    rig = companions(box, {})
+    (rig / "scripts/modpack-install.sh").write_text("""
+if [ -f "$HOME/.official" ]; then
+    echo '{"failed":[]}'
+else
+    echo '{"failed":["context7@claude-plugins-official","explanatory-output-style@claude-plugins-official"]}'
+fi
+""")
+    code, out = box.run()
+    assert code == 0, out
+    assert box.calls().count(f"claude plugin marketplace add {OFFICIAL}\n") == 1
+    code, out = uninstall(box)
+    assert code == 0 and "claude-plugins-official" in out
+    assert "remove claude-plugins-official" not in box.calls()
+
+
+@pytest.mark.parametrize("source", [
+    {"source": "github", "repo": OFFICIAL},
+    {"source": "git", "url": f"https://github.com/{OFFICIAL}.git"},
+])
+def test_official_marketplace_already_present(box, source):
+    companions(box, {"failed": []})
+    listed = json.dumps([{"name": "claude-plugins-official", **source}])
+    code, out = box.run(OFFICIAL_LIST=listed)
+    assert code == 0 and "claude-plugins-official" in out, out
+    assert f"marketplace add {OFFICIAL}" not in box.calls()
+
+
+@pytest.mark.parametrize("settings, reason", [
+    ({"OFFICIAL_LIST": '[{"name":"claude-plugins-official","source":"github","repo":"other/plugins"}]'}, "another source"),
+    ({"OFFICIAL_LIST": "invalid"}, "marketplace list"),
+    ({"OFFICIAL_FAILS": "1"}, "download failed"),
+])
+def test_official_marketplace_problem_stops_companions_only(box, settings, reason):
+    rig = companions(box, {})
+    (rig / "scripts/modpack-install.sh").write_text('echo "ran companions" >> "$LOG"\n')
+    code, out = box.run(**settings)
+    assert code == 1 and reason in out and "claude-plugins-official" in out, out
+    assert "Kernel (ic): installed" in out and "Companion plugins: incomplete" in out
+    assert "ran companions" not in box.calls()
+    if "OFFICIAL_LIST" in settings:
+        assert f"marketplace add {OFFICIAL}" not in box.calls()
+        assert "remove claude-plugins-official" not in box.calls()
 
 
 
@@ -783,6 +837,7 @@ def test_dry_run_changes_nothing_and_claims_nothing(box, piped):
     assert code == 0, out
     assert box.files() == before
     assert box.calls() == ""
+    assert OFFICIAL in out
     assert "This was a preview. Nothing was changed." in out
     assert "installed" not in out.lower()
     assert "Next steps" not in out
@@ -912,6 +967,27 @@ def test_older_codex_setup_from_an_own_checkout_is_named(box, name, hook):
     assert repo.is_dir() and (skills / "clavain").is_symlink()
 
 
+def test_uninstall_preview_relative_dangling_link(box):
+    link = box.work / ".codex/skills/clavain"
+    link.parent.mkdir(parents=True)
+    link.symlink_to("../gone")
+    code, out = box.run("--uninstall", "--dry-run", CODEX_HOME=".codex")
+    assert code == 0 and ".codex/skills/clavain" in out, out
+    assert os.readlink(link) == "../gone"
+
+
+def test_uninstall_preview_direct_checkout_link(box):
+    repo = box.home / ".codex/clavain"
+    (repo / ".git").mkdir(parents=True)
+    (repo / ".git/config").write_text("url = https://github.com/mistakeknot/Clavain.git\n")
+    link = box.home / ".agents/skills/clavain"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(repo)
+    code, out = box.run("--uninstall", "--dry-run")
+    assert code == 0 and f"rm {link}\n" in out, out
+    assert link.readlink() == repo and repo.is_dir()
+
+
 @pytest.mark.parametrize("codex", ["own", ".codex"])
 def test_uninstall_names_backups_in_both_places_once(box, codex):
     places = {box.home / ".codex", box.home / codex}
@@ -1028,6 +1104,17 @@ def test_uninstall_claims_nothing_about_codex_that_it_cannot_see(box, fails, exp
     assert code == 1, out
     assert "None of our plugins are left in Codex" not in out and "✓ Our plugins are removed" not in out
     assert expected in out
+
+
+def test_uninstall_ignores_a_plugin_in_a_trailing_comment(box):
+    has_codex(box)
+    path = box.home / ".codex/config.toml"
+    path.parent.mkdir()
+    path.write_text(f'[plugins."{CLAVAIN}"] # "other@{OURS}"\n')
+    code, out = uninstall(box)
+    assert code == 0, out
+    assert f"codex plugin remove {CLAVAIN}\n" in box.calls()
+    assert "codex plugin remove other@" not in box.calls()
 
 
 def test_uninstall_finds_a_plugin_whose_marketplace_is_gone_from_codex(box):

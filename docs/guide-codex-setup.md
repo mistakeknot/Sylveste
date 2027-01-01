@@ -86,7 +86,7 @@ To change to the plugin:
    bash install.sh --uninstall --dry-run
    ```
 2. Under "What may be left", check every link, prompt and folder in `~/.codex` and `~/.agents/skills`. The list can include your own links, for example when your fork has Clavain as an upstream remote. Skip any command that would remove something you want to keep. Avoid the older `install-codex.sh uninstall`. It deletes every prompt whose name starts with `clavain-`, including yours.
-3. In `~/.codex/config.toml` and `~/.codex/AGENTS.md`, delete the parts between `BEGIN CLAVAIN` and `END CLAVAIN`. In `~/.codex/hooks.json`, delete the entries that name `clavain` (or `Clavain`), `codex-session-refresh.sh`, `remontoire-attention.sh` or `context-gateway.sh`. The first of these would otherwise go on updating the older setup every day.
+3. In `~/.codex/config.toml` and `~/.codex/AGENTS.md`, delete the parts between `BEGIN CLAVAIN` and `END CLAVAIN`. In `~/.codex/hooks.json`, delete the entries that name `clavain` (or `Clavain`), `codex-session-refresh.sh`, `remontoire-attention.sh` or `context-gateway.sh`. Otherwise, `codex-session-refresh.sh` keeps updating the older setup every day.
 4. Install the plugin as described above and restart Codex.
 
 Keep your own copy of the Clavain repository. If it lives directly under `~/.codex`, the preview may list the entire checkout for removal.
